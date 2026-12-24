@@ -1,12 +1,5 @@
 import { Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
-import {
-  AlertTriangle,
-  Loader2,
-  PanelLeftOpen,
-  PanelRight,
-  PanelRightClose,
-  RefreshCw,
-} from "lucide-react";
+import { AlertTriangle, Loader2, RefreshCw } from "lucide-react";
 import {
   lazy,
   Suspense,
@@ -16,14 +9,12 @@ import {
   type Dispatch,
   type SetStateAction,
 } from "react";
-import { MOD_KEY } from "./components/bits";
 import { Privacy } from "./components/Privacy";
-import { DemoBanner } from "./components/DemoBanner";
 import { DropOverlay } from "./components/DropOverlay";
 import { HayzenMark } from "./components/HayzenMark";
-import { ModeSwitch } from "./components/ModeSwitch";
-import { Sidebar, SyncStatus } from "./components/Sidebar";
+import { ConnectionNotice, Sidebar } from "./components/Sidebar";
 import { Toaster } from "./components/Toaster";
+import { TopNav } from "./components/TopNav";
 import { Badge } from "./components/ui/badge";
 import { Button } from "./components/ui/button";
 import { getUniversity } from "@hayzen/core";
@@ -170,27 +161,7 @@ const TITLES: ReadonlyArray<readonly [RegExp, string]> = [
   [/^\/settings/, "Settings"],
 ];
 
-function SideViewToggle() {
-  const { sideView, toggleSideView } = useStudy();
-  const open = sideView.open;
-  return (
-    <Button
-      size="icon-sm"
-      variant="ghost"
-      data-right-panel-toggle
-      onClick={toggleSideView}
-      aria-pressed={open}
-      aria-label={open ? "Close Side View" : "Open Side View"}
-      title={`${open ? "Close" : "Open"} Side View (browser, course materials, notebooks & flashcards) (${MOD_KEY}+J)`}
-      className="flex-none"
-    >
-      {open ? <PanelRightClose /> : <PanelRight />}
-    </Button>
-  );
-}
-
 function TopBar() {
-  const { sidebarOpen, setSidebarOpen } = useUi();
   const { semester, threads } = useHayzen();
   const location = useRouterState({ select: (s) => s.location });
   let title = TITLES.find(([re]) => re.test(location.pathname))?.[1] ?? "Hayzen";
@@ -211,33 +182,7 @@ function TopBar() {
     document.title = title === "Hayzen" ? "Hayzen" : `${title} · Hayzen`;
   }, [title]);
 
-  return (
-    <header
-      className={cx(
-        "drag-region flex h-(--titlebar-h) flex-none items-center gap-2 border-b border-line pl-3 pr-(--titlebar-pad-right) folder:border-b-[1.5px] folder:border-input",
-        !sidebarOpen && "pl-(--titlebar-pad-left)",
-      )}
-    >
-      {!sidebarOpen && (
-        <Button
-          size="icon-sm"
-          variant="ghost"
-          data-tour="sidebar"
-          onClick={() => setSidebarOpen(true)}
-          aria-label="Open sidebar"
-          title={`Open sidebar (${MOD_KEY}+B)`}
-        >
-          <PanelLeftOpen />
-        </Button>
-      )}
-      <ModeSwitch />
-      {/* Pages carry their own heading; this one is for screen readers and the window title. */}
-      <h1 className="sr-only">{title}</h1>
-      <span className="ml-auto" />
-      <SyncStatus />
-      {modeOf(location.pathname) !== "study" && <SideViewToggle />}
-    </header>
-  );
+  return <TopNav title={title} />;
 }
 
 /** Persistent slim progress bar visible across the workspace whenever sync runs minimized. */
@@ -409,35 +354,41 @@ export function AppShell() {
   const sideMaximized = !isDesk && sideView.open && sideView.maximized;
   const hasFloatingOrSide = sideView.open || Object.keys(sideView.windows).length > 0;
   return (
-    <div className="hz-stage flex h-full bg-bg">
-      <Sidebar />
-      <div className="flex min-w-0 flex-1 flex-col">
-        <TopBar />
+    <div className="hz-stage hz-shell relative flex h-full flex-col bg-bg">
+      <TopBar />
+      <div className="hz-notices flex-none">
+        <ConnectionNotice />
         <SyncBanner />
-        <DemoBanner />
         {location !== "/settings" && <Privacy notice />}
-        <div data-desk className="flex min-h-0 flex-1">
-          <main
-            id="main"
-            className={cx(
-              "min-h-0 min-w-0 flex-1",
-              isAssistant || isDesk ? "flex flex-col overflow-hidden" : "overflow-y-auto",
-              sideMaximized && "lg:hidden",
-            )}
-          >
-            {isAssistant || isDesk ? (
-              <Outlet />
-            ) : (
-              <div className="@container/page mx-auto w-full max-w-[1120px] px-5 pb-16 pt-7 md:px-8">
+      </div>
+      <div className="hz-body flex min-h-0 flex-1">
+        <Sidebar />
+        <div className="flex min-w-0 flex-1 flex-col">
+          <div data-desk className="flex min-h-0 flex-1">
+            <main
+              id="main"
+              className={cx(
+                "min-h-0 min-w-0 flex-1",
+                isAssistant || isDesk
+                  ? "flex flex-col overflow-hidden pt-(--under-bar)"
+                  : "overflow-y-auto scroll-pt-(--under-bar) pt-(--under-bar)",
+                sideMaximized && "lg:hidden",
+              )}
+            >
+              {isAssistant || isDesk ? (
                 <Outlet />
-              </div>
+              ) : (
+                <div className="@container/page mx-auto w-full max-w-[1200px] px-5 pb-16 pt-6 md:px-8">
+                  <Outlet />
+                </div>
+              )}
+            </main>
+            {!isDesk && sideView.open && (
+              <Suspense fallback={null}>
+                <SideView />
+              </Suspense>
             )}
-          </main>
-          {!isDesk && sideView.open && (
-            <Suspense fallback={null}>
-              <SideView />
-            </Suspense>
-          )}
+          </div>
         </div>
       </div>
       {hasFloatingOrSide && (

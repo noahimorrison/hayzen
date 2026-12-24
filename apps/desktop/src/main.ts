@@ -92,11 +92,11 @@ const MIME_BY_EXT: Record<string, string> = {
 
 // Frameless title bar, adapted from t3code apps/desktop/src/window/DesktopWindow.ts:56-98, 336-357.
 // The renderer draws the bar; Windows/Linux keep native caption buttons via the overlay.
-const TITLEBAR_HEIGHT = 40;
+const TITLEBAR_HEIGHT = 52;
 const TITLEBAR_COLOR = "#01000000"; // #00000000 does not work correctly on Linux
 const TITLEBAR_LIGHT_SYMBOL_COLOR = "#1f2937";
 const TITLEBAR_DARK_SYMBOL_COLOR = "#f8fafc";
-const MACOS_TOPBAR_HEIGHT = 48;
+const MACOS_TOPBAR_HEIGHT = 52;
 const MACOS_WINDOW_BUTTON_RADIUS = 6;
 
 function titleBarOverlay(dark: boolean) {

@@ -1,4 +1,4 @@
-/** Ctrl/⌘ + digit jumps straight to a page, in sidebar order. */
+/** Ctrl/⌘ + digit jumps straight to a page, in a fixed order. */
 export const NAV_SHORTCUTS: ReadonlyArray<{
   readonly key: string;
   readonly to: string;

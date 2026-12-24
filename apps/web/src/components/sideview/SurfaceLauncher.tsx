@@ -138,7 +138,7 @@ export function SurfaceLauncher({
   return (
     <div
       role="region"
-      aria-label={page ?? "Open a surface"}
+      aria-label={page ?? "What do you want to open?"}
       ref={region}
       tabIndex={-1}
       onKeyDown={handleKey}
@@ -161,8 +161,8 @@ export function SurfaceLauncher({
         </>
       ) : (
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-6 pb-10">
-          <div className="mx-auto my-auto w-full max-w-xs py-6">
-            <h3 className="mb-3 text-center text-sm font-medium">Open a surface</h3>
+          <div className="mx-auto my-auto w-full max-w-sm py-6">
+            <h3 className="mb-4 px-3 text-[1.25rem] font-semibold">What do you want to open?</h3>
             <div className="flex flex-col gap-0.5">
               {actions.map(({ label, key, icon: Icon, run, disabled }) => (
                 <div key={key} className="group relative">
@@ -174,7 +174,7 @@ export function SurfaceLauncher({
                     disabled={disabled}
                     title={disabled ? "Available in Hayzen Desktop" : undefined}
                     onClick={run}
-                    className="flex h-8 w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 text-left text-sm transition-colors group-hover:bg-accent/60 focus-visible:bg-accent focus-visible:outline-none disabled:cursor-default disabled:opacity-50"
+                    className="flex h-10 w-full cursor-pointer items-center gap-3 rounded-md px-3 text-left text-[0.9375rem] transition-colors group-hover:bg-accent/60 focus-visible:bg-accent focus-visible:outline-none disabled:cursor-default disabled:opacity-50"
                   >
                     <Icon className="size-4 shrink-0" />
                     <span className="min-w-0 flex-1 truncate">{label}</span>

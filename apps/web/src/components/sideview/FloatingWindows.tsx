@@ -10,11 +10,11 @@ import { cx } from "~/lib/format";
 import {
   clampSideViewWidth,
   useStudy,
-  useUi,
   type FloatingWindow,
   type SideTab,
   type WindowRect,
 } from "~/state/store";
+import { useDrawerOpen } from "~/lib/useDrawerOpen";
 import { TabContent, TabGlyph } from "./SideView";
 import {
   beginWindowDrag,
@@ -54,7 +54,7 @@ function useLayoutTick(sideKey: string) {
 export function FloatingWindows() {
   const { sideView, dockTab, setWindowRect, setWindowMinimized, raiseWindow, closeTab } =
     useStudy();
-  const { sidebarOpen } = useUi();
+  const sidebarOpen = useDrawerOpen();
   const drag = useWindowDrag();
   useLayoutTick(`${sideView.open}:${sideView.maximized}:${sidebarOpen}`);
   const effectiveSideWidth = clampSideViewWidth(sideView.width, { sidebarOpen });

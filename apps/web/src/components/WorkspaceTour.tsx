@@ -1,19 +1,18 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Button } from "~/components/ui/button";
-import { useUi } from "~/state/store";
 import { tourPosition } from "~/lib/onboarding";
 
 const steps = [
   {
     target: "plan",
-    title: "Start your day in Plan",
-    body: "Today shows your next class, due work and free time. Open Calendar in the sidebar to see the rest of the week.",
+    title: "Start your day in Today",
+    body: "It shows your next class, due work and free time. Calendar, beside it, has the rest of the week.",
   },
   {
     target: "courses",
     title: "Find your grades",
-    body: "Open Courses in the Plan sidebar for all grades. Choose a course to see its files, assessments and deadlines.",
+    body: "Courses draws each one as a line, with a stop for everything that is graded. Choose a course to see its files and scores.",
   },
   {
     target: "study",
@@ -23,7 +22,7 @@ const steps = [
   {
     target: "ask",
     title: "Ask about your semester",
-    body: "Try “What do I need on the final?” after you connect an AI provider in Settings. Plan and Study work without one.",
+    body: "Try “What do I need on the final?” after you connect an AI provider in Settings. Everything else works without one.",
   },
   {
     target: "settings",
@@ -32,10 +31,9 @@ const steps = [
   },
 ] as const;
 
-/** A tour of the real workspace. No loading courses, selecting tabs or changing sidebar preferences. */
+/** A tour of the real workspace. No loading courses or selecting tabs. */
 export default function WorkspaceTour() {
   const navigate = useNavigate();
-  const { sidebarOpen } = useUi();
   const [index, setIndex] = useState(0);
   const step = steps[index]!;
   const last = index === steps.length - 1;
@@ -56,9 +54,7 @@ export default function WorkspaceTour() {
 
   useLayoutEffect(() => {
     const card = panel.current!;
-    const sidebarTarget = step.target === "settings" || step.target === "courses";
-    const id = sidebarTarget && !sidebarOpen ? "sidebar" : step.target;
-    const target = document.querySelector<HTMLElement>(`[data-tour="${id}"]`);
+    const target = document.querySelector<HTMLElement>(`[data-tour="${step.target}"]`);
     const measure = () => {
       const rect = target?.getBoundingClientRect();
       setPlacement(
@@ -82,7 +78,7 @@ export default function WorkspaceTour() {
       window.removeEventListener("resize", measure);
       window.removeEventListener("scroll", measure, true);
     };
-  }, [step, sidebarOpen]);
+  }, [step]);
 
   return (
     <dialog
@@ -129,7 +125,7 @@ export default function WorkspaceTour() {
           id="tour-title"
           tabIndex={-1}
           ref={title}
-          className="mt-5 text-xl font-semibold leading-tight outline-none folder:font-display folder:text-2xl folder:font-bold"
+          className="mt-5 text-xl font-semibold leading-tight outline-none folder:text-2xl"
         >
           <span className="sr-only">
             Step {index + 1} of {steps.length}:{" "}

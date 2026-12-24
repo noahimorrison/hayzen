@@ -37,10 +37,10 @@ import {
   SIDE_VIEW_MIN_WIDTH,
   useHayzen,
   useStudy,
-  useUi,
   type SideTab,
   type WindowRect,
 } from "~/state/store";
+import { useDrawerOpen } from "~/lib/useDrawerOpen";
 import { beginWindowDrag, deskRects } from "./windowDrag";
 import { FlashcardsTab } from "./FlashcardsTab";
 import { MaterialViewer } from "./MaterialViewer";
@@ -135,7 +135,7 @@ function SideViewTab({ tab, active }: { readonly tab: SideTab; readonly active: 
     setWindowMinimized,
     raiseWindow,
   } = useStudy();
-  const { sidebarOpen } = useUi();
+  const sidebarOpen = useDrawerOpen();
   const win = sideView.windows[tab.id];
   const front =
     win &&
@@ -371,7 +371,7 @@ export function StudyLibrary() {
                       type="button"
                       aria-expanded={open}
                       onClick={() => courseOpen.toggle(c.key, ci)}
-                      className="flex h-7 w-full cursor-pointer items-center gap-1.5 rounded-md px-1.5 text-left font-mono text-xs font-medium text-muted-foreground outline-none transition-colors hover:bg-accent/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                      className="flex h-8 w-full cursor-pointer items-center gap-1.5 rounded-md px-1.5 text-left text-[0.875rem] font-medium text-foreground outline-none transition-colors hover:bg-accent/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                     >
                       <ChevronRight
                         aria-hidden
@@ -381,10 +381,7 @@ export function StudyLibrary() {
                         )}
                       />
                       {c.color && (
-                        <span
-                          aria-hidden
-                          className={cx("size-1.5 shrink-0 rounded-full", c.color)}
-                        />
+                        <span aria-hidden className={cx("size-2 shrink-0 rounded-full", c.color)} />
                       )}
                       <span className="min-w-0 truncate">{c.label}</span>
                       <span className="ml-auto font-sans tabular-nums text-muted-foreground/70">
@@ -727,7 +724,7 @@ export function SideView({ desk = false }: { readonly desk?: boolean }) {
     activateTab,
   } = useStudy();
   const { mode } = useHayzen();
-  const { sidebarOpen } = useUi();
+  const sidebarOpen = useDrawerOpen();
   const [liveWidth, setLiveWidth] = useState<number | null>(null);
   const [viewportWidth, setViewportWidth] = useState(() =>
     typeof window === "undefined" ? 1440 : window.innerWidth,
@@ -840,8 +837,8 @@ export function SideView({ desk = false }: { readonly desk?: boolean }) {
           ))}
         </div>
         <Button
-          aria-label="Open a surface"
-          title="Open a surface"
+          aria-label="Open a file, notebook or page"
+          title="Open a file, notebook or page"
           size="icon-xs"
           variant="ghost-muted"
           className="shrink-0"

@@ -1,28 +1,22 @@
 import type { ThreadId } from "@hayzen/contracts";
-import { getUniversity, selectToday } from "@hayzen/core";
+import { getUniversity } from "@hayzen/core";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import {
   ArrowDownToLine,
-  CalendarClock,
   ChevronRight,
-  GraduationCap,
-  Inbox,
   LogIn,
-  PanelLeftClose,
   Pencil,
   Pin,
   PinOff,
   RefreshCw,
   RotateCw,
   Search,
-  Settings,
   SquarePen,
-  Sun,
   Trash2,
   WifiOff,
   X,
 } from "lucide-react";
-import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { Button } from "~/components/ui/button";
 import { Kbd, KbdGroup } from "~/components/ui/kbd";
 import {
@@ -34,31 +28,17 @@ import {
   connectionOf,
   stateDot,
 } from "~/lib/connections";
-import { COURSE_COLOR, cx, relativeTime } from "~/lib/format";
+import { cx, relativeTime } from "~/lib/format";
 import { modeOf } from "~/lib/modes";
 import { primaryUpdateAction, shouldShowUpdatePill } from "~/lib/updates";
 import { useDesktopUpdate } from "~/lib/useDesktopUpdate";
 import { errorMessage } from "~/rpc/client";
 import { useHayzen, useNow, useSyncProgress, useUi } from "~/state/store";
 import { MOD_KEY } from "./bits";
-import { HayzenMark } from "./HayzenMark";
 
 const StudyLibrary = lazy(() =>
   import("./sideview/SideView").then((m) => ({ default: m.StudyLibrary })),
 );
-
-type NavPath = "/" | "/calendar" | "/inbox";
-
-/** Plan's pages above the course list. Courses and the record have their own groups. */
-export const NAV: ReadonlyArray<{
-  readonly to: NavPath;
-  readonly label: string;
-  readonly icon: ReactNode;
-}> = [
-  { to: "/", label: "Today", icon: <Sun /> },
-  { to: "/calendar", label: "Calendar", icon: <CalendarClock /> },
-  { to: "/inbox", label: "Inbox", icon: <Inbox /> },
-];
 
 // Row styling from t3code apps/web/src/components/ui/sidebar.tsx sidebarMenuButtonVariants (MIT).
 const ROW =
@@ -66,24 +46,10 @@ const ROW =
 const ROW_ACTIVE =
   "bg-sidebar-row-selected font-medium text-sidebar-foreground folder:text-sidebar-foreground aria-[current=page]:text-sidebar-foreground [&>svg]:text-sidebar-foreground";
 const GROUP_LABEL =
-  "px-(--sidebar-row-content-inset) text-xs font-medium text-sidebar-muted-foreground folder:text-[0.6875rem] folder:font-bold folder:uppercase folder:tracking-[0.08em]";
+  "px-(--sidebar-row-content-inset) text-xs font-medium text-sidebar-muted-foreground folder:text-[0.8125rem]";
 
 function closeOnNarrow(setSidebarOpen: (o: boolean) => void) {
   if (typeof window !== "undefined" && window.innerWidth < 768) setSidebarOpen(false);
-}
-
-function InboxBadge() {
-  const { semester } = useHayzen();
-  const count = semester?.changes.filter((c) => c.status === "pending").length ?? 0;
-  if (count === 0) return null;
-  return (
-    <span
-      className="ml-auto inline-flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-primary px-1.5 text-2xs font-semibold tabular-nums text-primary-foreground"
-      aria-label={`${count} pending`}
-    >
-      {count}
-    </span>
-  );
 }
 
 const BUCKET_LABEL =
@@ -409,7 +375,7 @@ function ThreadList() {
 }
 
 /** Shows only while an update is on offer, downloading, ready, or a step failed; one click does the next step. */
-function UpdatePill() {
+export function UpdatePill() {
   const { state, run, error } = useDesktopUpdate();
   const { syncing } = useHayzen();
   if (!shouldShowUpdatePill(state)) return null;
@@ -441,10 +407,10 @@ function UpdatePill() {
           : (error ?? state.message ?? (version ? `Hayzen ${version}` : undefined))
       }
       className={cx(
-        "relative flex w-full cursor-pointer items-center gap-2 overflow-hidden rounded-lg px-2.5 py-1.5 text-left text-xs font-medium ring-1 transition-colors disabled:cursor-default [&>svg]:size-3.5 [&>svg]:shrink-0",
+        "relative flex cursor-pointer items-center gap-2 overflow-hidden rounded-lg px-2.5 py-1.5 text-left text-xs font-medium ring-1 transition-colors disabled:cursor-default [&>svg]:size-3.5 [&>svg]:shrink-0",
         failed
           ? "bg-warning-surface text-warning-foreground ring-warning/25"
-          : "bg-primary/10 text-primary ring-primary/20 hover:bg-primary/15 disabled:hover:bg-primary/10",
+          : "bg-brand-soft text-brand-ink ring-brand/25 hover:bg-brand/20 disabled:hover:bg-brand-soft",
       )}
     >
       {state.status === "downloaded" ? <RotateCw /> : <ArrowDownToLine />}
@@ -547,176 +513,29 @@ export function SyncStatus() {
   );
 }
 
-/** Bottom of the sidebar: updates, a lost connection, and Settings. */
-function SidebarFooter() {
+/** Under the top bar while the local server can't be reached. */
+export function ConnectionNotice() {
   const { mode, status, retry } = useHayzen();
-  const { setSidebarOpen } = useUi();
+  if (mode !== "live" || status.kind === "open") return null;
   return (
-    <div className="flex flex-col gap-2 px-(--sidebar-content-inset) pt-1 pb-(--sidebar-content-inset)">
-      <UpdatePill />
-      {mode === "live" && status.kind !== "open" && (
-        <div
-          className="rounded-lg bg-warning-surface px-2.5 py-1.5 text-xs leading-snug text-warning-foreground"
-          role="status"
-        >
-          <span className="flex items-center gap-1.5 font-medium">
-            <span className="size-1.5 animate-pulse rounded-full bg-warning" />
-            {status.kind === "reconnecting" || status.kind === "connecting"
-              ? "Reconnecting…"
-              : "Can't reach Hayzen"}
-          </span>
-          Showing your last loaded copy.{" "}
-          <button
-            type="button"
-            className="cursor-pointer font-semibold underline underline-offset-2"
-            onClick={retry}
-          >
-            Retry
-          </button>
-        </div>
-      )}
-      <Link
-        to="/settings"
-        data-tour="settings"
-        onClick={() => closeOnNarrow(setSidebarOpen)}
-        className={ROW}
-        activeProps={{ className: ROW_ACTIVE, "aria-current": "page" }}
+    <div
+      role="status"
+      className="flex flex-none flex-wrap items-center gap-x-2 border-b border-border bg-warning-surface px-5 py-1.5 text-xs text-warning-foreground"
+    >
+      <span className="size-1.5 animate-pulse rounded-full bg-warning" />
+      <span className="font-medium">
+        {status.kind === "reconnecting" || status.kind === "connecting"
+          ? "Reconnecting…"
+          : "Can't reach Hayzen"}
+      </span>
+      Showing your last loaded copy.
+      <button
+        type="button"
+        className="cursor-pointer font-semibold underline underline-offset-2"
+        onClick={retry}
       >
-        <Settings />
-        Settings
-      </Link>
-    </div>
-  );
-}
-
-/** The nearest deadline that should show on a course's tab, as a word. Nothing past tomorrow. */
-function useCourseDue(): ReadonlyMap<
-  string,
-  { readonly word: string; readonly tone: "brick" | "amber" }
-> {
-  const { semester, settings } = useHayzen();
-  const now = useNow();
-  const tz = settings?.timezone ?? "America/Toronto";
-  return useMemo(() => {
-    const out = new Map<string, { readonly word: string; readonly tone: "brick" | "amber" }>();
-    if (!semester) return out;
-    for (const a of selectToday(semester, now, tz).urgentAssessments) {
-      const id = a.course?.id;
-      if (!id || out.has(id)) continue;
-      if (a.status === "overdue") out.set(id, { word: "overdue", tone: "brick" });
-      else if (a.status === "due_today") out.set(id, { word: "today", tone: "brick" });
-      else if (a.status === "due_soon" && a.daysUntil === 1)
-        out.set(id, { word: "tomorrow", tone: "amber" });
-    }
-    return out;
-  }, [semester, now, tz]);
-}
-
-/** Plan: the day, the courses as notebook tabs, and the student's record. */
-function PlanNav() {
-  const { semester } = useHayzen();
-  const { setSidebarOpen } = useUi();
-  const due = useCourseDue();
-  const courses = semester?.courses ?? [];
-  return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-(--sidebar-content-inset) pb-2">
-      <ul className="flex flex-col gap-0.5">
-        {NAV.map((item) => (
-          <li key={item.to}>
-            <Link
-              to={item.to}
-              search={{}}
-              activeOptions={{ exact: item.to === "/", includeSearch: false }}
-              onClick={() => closeOnNarrow(setSidebarOpen)}
-              className={ROW}
-              activeProps={{ className: ROW_ACTIVE, "aria-current": "page" }}
-            >
-              {item.icon}
-              {item.label}
-              {item.to === "/inbox" && <InboxBadge />}
-            </Link>
-          </li>
-        ))}
-      </ul>
-
-      <Link
-        to="/courses"
-        data-tour="courses"
-        activeOptions={{ exact: true }}
-        onClick={() => closeOnNarrow(setSidebarOpen)}
-        className={cx(
-          GROUP_LABEL,
-          "mt-4 mb-1 flex items-center rounded-md py-0.5 hover:text-sidebar-foreground",
-        )}
-        activeProps={{ className: "text-sidebar-foreground", "aria-current": "page" }}
-        title="All courses and grades"
-      >
-        Courses
-        <span className="ml-auto text-2xs font-normal folder:normal-case folder:tracking-normal">
-          All grades
-        </span>
-      </Link>
-      {courses.length === 0 ? (
-        <p className="px-(--sidebar-row-content-inset) py-1 text-xs text-sidebar-muted-foreground">
-          Courses appear here after your first sync.
-        </p>
-      ) : (
-        <ul className="flex flex-col gap-0.5">
-          {courses.map((c) => {
-            const d = due.get(c.id);
-            return (
-              <li key={c.id}>
-                <Link
-                  to="/courses/$courseId"
-                  params={{ courseId: c.id }}
-                  onClick={() => closeOnNarrow(setSidebarOpen)}
-                  className={cx(ROW, "h-auto items-start py-1.5")}
-                  activeProps={{ className: ROW_ACTIVE, "aria-current": "page" }}
-                  title={c.name}
-                >
-                  <span
-                    aria-hidden
-                    className={cx(
-                      "mt-0.5 h-7 w-[3px] flex-none rounded-full",
-                      COURSE_COLOR[c.color].bar,
-                    )}
-                  />
-                  <span className="min-w-0 flex-1 leading-tight">
-                    <span className="block truncate font-mono text-[0.8125rem] font-medium text-sidebar-foreground">
-                      {c.code}
-                    </span>
-                    <span className="block truncate text-xs font-normal">{c.name}</span>
-                  </span>
-                  {d && (
-                    <span
-                      className={cx(
-                        "mt-0.5 flex-none rounded px-1 text-2xs font-semibold folder:bg-transparent folder:px-0 folder:font-medium",
-                        d.tone === "brick" ? "bg-bad-soft text-bad" : "bg-warn-soft text-warn",
-                      )}
-                    >
-                      {d.word}
-                    </span>
-                  )}
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-
-      <p className={cx(GROUP_LABEL, "mt-4 mb-1")}>You</p>
-      <Link
-        to="/degree"
-        onClick={() => closeOnNarrow(setSidebarOpen)}
-        className={ROW}
-        activeProps={{ className: ROW_ACTIVE, "aria-current": "page" }}
-      >
-        <GraduationCap />
-        Record
-        <span className="ml-auto text-2xs font-normal text-sidebar-muted-foreground">
-          Degree, CGPA
-        </span>
-      </Link>
+        Retry
+      </button>
     </div>
   );
 }
@@ -752,57 +571,38 @@ function AskNav() {
   );
 }
 
+/** The drawer beside Study (its library) and Ask (its threads). Plan's pages use the full width. */
 export function Sidebar() {
   const { sidebarOpen, setSidebarOpen } = useUi();
   const mode = useRouterState({ select: (s) => modeOf(s.location.pathname) });
+  if (mode === "plan") return null;
 
   return (
     <>
       {sidebarOpen && (
         <div
-          className="fixed inset-0 z-30 bg-black/40 md:hidden"
+          className="fixed inset-0 z-10 bg-black/40 md:hidden"
           aria-hidden
           onClick={() => setSidebarOpen(false)}
         />
       )}
-      <nav
-        aria-label="Main"
+      <aside
+        aria-label={mode === "ask" ? "Threads" : "Library"}
         data-open={sidebarOpen}
         className={cx(
-          "z-40 flex h-full w-[var(--sidebar-width)] flex-none flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground folder:border-r-[1.5px]",
-          "fixed inset-y-0 left-0 transition-transform duration-200 ease-[var(--ease-out-soft)] md:static md:transition-none",
+          "z-20 flex w-[var(--sidebar-width)] flex-none flex-col border-r border-sidebar-border bg-sidebar pt-[calc(var(--under-bar)+0.5rem)] text-sidebar-foreground",
+          "fixed inset-y-0 left-0 transition-transform duration-200 ease-[var(--ease-out-soft)] md:static md:h-full md:transition-none",
           sidebarOpen ? "translate-x-0" : "-translate-x-full md:hidden",
         )}
       >
-        <div className="drag-region flex h-(--titlebar-h) flex-none items-center gap-2 pl-(--titlebar-pad-left) pr-3">
-          <HayzenMark className="h-[18px] w-5 text-sidebar-foreground folder:h-[22px] folder:w-[26px]" />
-          <span className="text-sm font-semibold tracking-tight folder:font-display folder:font-bold folder:tracking-[-0.025em] folder:text-[1.25rem] folder:leading-none">
-            Hayzen
-          </span>
-          <Button
-            size="icon-sm"
-            variant="ghost"
-            className="ml-auto"
-            onClick={() => setSidebarOpen(false)}
-            aria-label="Collapse sidebar"
-            title={`Collapse sidebar (${MOD_KEY}+B)`}
-          >
-            <PanelLeftClose />
-          </Button>
-        </div>
-
         {mode === "ask" ? (
           <AskNav />
-        ) : mode === "study" ? (
+        ) : (
           <Suspense fallback={null}>
             <StudyLibrary />
           </Suspense>
-        ) : (
-          <PlanNav />
         )}
-
-        <SidebarFooter />
-      </nav>
+      </aside>
     </>
   );
 }
