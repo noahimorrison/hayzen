@@ -3,7 +3,7 @@
 # GitHub Actions key can run: it reads a .tar.gz of the built site on stdin and replaces the static
 # files in place, so the nginx bind mount stays valid and no Docker access is needed.
 set -euo pipefail
-umask 022
+umask 002
 SITE="${HAYZEN_SITE_DIR:-/var/www/hayzen/site}"
 MAX_ARCHIVE_BYTES=$((50 * 1024 * 1024))
 MAX_FILE_KIB=$((50 * 1024))

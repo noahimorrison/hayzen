@@ -21,5 +21,9 @@ printf 'restrict,command="/usr/local/bin/hayzen-receive-site" %s\n' "$KEY" \
   >/var/lib/hayzen-deploy/.ssh/authorized_keys
 chmod 644 /var/lib/hayzen-deploy/.ssh/authorized_keys
 
-chown -R hayzen-deploy:hayzen-deploy "$SITE"
+# The site's owner keeps it and joins the group, so deploy.sh still works without root.
+usermod -aG hayzen-deploy "$(stat -c %U "$SITE")"
+chgrp -R hayzen-deploy "$SITE"
+chmod -R g+rwX "$SITE"
+find "$SITE" -type d -exec chmod g+s {} +
 echo "Ready: hayzen-deploy can only run hayzen-receive-site"
