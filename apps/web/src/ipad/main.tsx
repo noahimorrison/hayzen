@@ -1,5 +1,6 @@
 import "../styles/allo.css";
 import "@fontsource-variable/geist-mono";
+import "@fontsource-variable/geist";
 import "@fontsource-variable/inter";
 import "../styles/theme.css";
 import "./ipad.css";

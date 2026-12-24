@@ -22,8 +22,8 @@ export const THEME_PRESETS: ReadonlyArray<ThemePreset> = [
   {
     id: "hayzen",
     label: "Hayzen",
-    light: { canvas: "#ffffff", card: "#f6f6f6", ink: "#111111", accent: "#111111" },
-    dark: { canvas: "#000000", card: "#0c0c0c", ink: "#f2f2f2", accent: "#e5e5e5" },
+    light: { canvas: "#f5f6f8", card: "#ffffff", ink: "#16181d", accent: "#1f62d9" },
+    dark: { canvas: "#0f1114", card: "#181a1f", ink: "#eceef2", accent: "#2f6ce5" },
   },
   {
     id: "classic",

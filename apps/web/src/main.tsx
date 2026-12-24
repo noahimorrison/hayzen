@@ -1,5 +1,6 @@
 import "./styles/allo.css";
 import "@fontsource-variable/geist-mono";
+import "@fontsource-variable/geist";
 import "./styles/theme.css";
 import { RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";

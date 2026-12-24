@@ -54,3 +54,7 @@ affiliation or endorsement.
 ## Mozilla PDF.js
 
 The offline PDF extractor redistributes the pinned `pdfjs-dist` build (Apache License 2.0), its CMaps, and its standard fonts. The desktop resource bundle includes the upstream `LICENSE`, `cmaps/LICENSE`, `standard_fonts/LICENSE_FOXIT`, and `standard_fonts/LICENSE_LIBERATION`.
+
+## Geist
+
+The app bundles Geist (SIL Open Font License 1.1) through `@fontsource-variable/geist`, which includes the upstream `LICENSE`.

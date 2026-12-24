@@ -66,6 +66,33 @@ describe("stock palette and chrome contrast", () => {
     expect(sidebarTsx).not.toMatch(/text-sidebar-muted-foreground\/\d+/);
   });
 
+  it.each([
+    ["light", "html[data-folder]", 0.1],
+    ["dark", "html.dark[data-folder]", 0.15],
+  ])(
+    "stock %s text, links, buttons and tinted course blocks meet AA 4.5:1",
+    (_, selector, tint) => {
+      const light = readCssBlock(themesCss, "html[data-folder]");
+      const vars = { ...light, ...readCssBlock(themesCss, selector) };
+      const color = (name: string) => parseThemeColor(vars[name]!)!;
+      const card = color("--card");
+      for (const surface of [card, color("--background")])
+        for (const text of ["--foreground", "--muted-foreground", "--brand-ink"])
+          expect(contrastRatio(color(text), surface), text).toBeGreaterThanOrEqual(4.5);
+      expect(
+        contrastRatio(color("--primary-foreground"), color("--primary")),
+      ).toBeGreaterThanOrEqual(4.5);
+      for (const name of ["--moss", "--plum", "--denim", "--ochre", "--rose"]) {
+        const block = overSurface(color(name), tint, card);
+        expect(contrastRatio(color(name), block), name).toBeGreaterThanOrEqual(4.5);
+        expect(
+          contrastRatio(color("--muted-foreground"), block),
+          `muted on ${name}`,
+        ).toBeGreaterThanOrEqual(4.5);
+      }
+    },
+  );
+
   it("uses AA-readable success-foreground and defines success-surface for Inbox diff rows", () => {
     const changeCardTsx = read("../components/ChangeCard.tsx");
     expect(changeCardTsx).toContain("text-success-foreground");
