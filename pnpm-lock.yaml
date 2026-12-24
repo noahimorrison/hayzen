@@ -103,6 +103,9 @@ importers:
       '@fontsource-variable/geist-mono':
         specifier: ^5.3.0
         version: 5.3.0
+      '@hayzen/core':
+        specifier: workspace:*
+        version: link:../../packages/core
       allo-font:
         specifier: ^1.2.5
         version: 1.2.5

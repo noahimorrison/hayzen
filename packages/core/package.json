@@ -5,6 +5,7 @@
   "type": "module",
   "sideEffects": false,
   "exports": {
+    "./universities": "./src/universities.ts",
     "./moodle": "./src/moodle.ts",
     "./canvas": "./src/canvas.ts",
     "./practice": "./src/practice.ts",

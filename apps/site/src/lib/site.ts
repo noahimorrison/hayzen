@@ -16,37 +16,6 @@ pnpm install
 pnpm build
 pnpm --filter @hayzen/desktop start`;
 
-/** Universities with a built-in manifest in packages/core/src/universities.ts. */
-export const UNIVERSITIES = [
-  {
-    id: "carleton",
-    name: "Carleton University",
-    location: "Ottawa, Canada",
-    sso: "MyCarletonOne",
-    systems: ["Brightspace", "Carleton Central (Banner)", "myAudit (uAchieve)"],
-    pulls: [
-      "Courses, assignments, quizzes, live gradebook, announcements, and course files",
-      "Weekly class timetable with buildings, rooms, instructors, and CRNs",
-      "Official exam schedule with seat rows, transcript, CGPA, standing, and holds",
-      "Degree audit progress and remaining requirement blocks",
-    ],
-    note: "One MyCarletonOne sign-in covers all three portals automatically.",
-  },
-  {
-    id: "uottawa",
-    name: "University of Ottawa",
-    location: "Ottawa, Canada",
-    sso: "uOttawa Microsoft SSO",
-    systems: ["Brightspace", "uoCampus", "Academic Requirements"],
-    pulls: [
-      "Courses, assignments, quizzes, gradebook, announcements, and course files",
-      "Class schedule, exam timetable, grades, and transcript records",
-      "Academic requirements and program progress",
-    ],
-    note: "One uOttawa Microsoft sign-in covers Brightspace and uoCampus.",
-  },
-] as const;
-
 /** The read-only tools external MCP clients get. tools.test.ts in apps/server checks this list. */
 export const MCP_TOOL_GROUPS = [
   {

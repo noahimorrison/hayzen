@@ -1,8 +1,10 @@
 import { useRef, useState, type FormEvent } from "react";
 import { ArrowUpRight, CheckCircle2, Loader2, Send } from "lucide-react";
 import { Select, type SelectOption } from "@/components/select";
+import { UniversityCard } from "@/components/university-card";
 import { submitFeedback } from "@/lib/feedback";
-import { ISSUES_URL, UNIVERSITIES, UNIVERSITIES_GUIDE_URL } from "@/lib/site";
+import { ISSUES_URL, UNIVERSITIES_GUIDE_URL } from "@/lib/site";
+import { ADAPTERS, DRIVERS, schoolCount, UNIVERSITIES } from "@/lib/universities";
 
 const LMS_OPTIONS: readonly SelectOption[] = [
   { value: "Brightspace", label: "Brightspace (D2L)" },
@@ -18,33 +20,6 @@ const SIS_OPTIONS: readonly SelectOption[] = [
   { value: "Workday Student", label: "Workday Student" },
   { value: "Other", label: "Other / not sure" },
 ];
-
-const ADAPTERS = [
-  {
-    name: "Brightspace (D2L)",
-    status: "Built-in",
-    detail:
-      "Courses, assignments, quizzes, submission status, gradebook, announcements, files, and syllabus excerpts.",
-  },
-  {
-    name: "Banner & PeopleSoft",
-    status: "Built-in",
-    detail:
-      "Weekly timetable, rooms, final exam schedules, official grades, and transcript records. Banner adds CRNs, seat rows, and holds.",
-  },
-  {
-    name: "Degree audit",
-    status: "Built-in",
-    detail:
-      "Requirement blocks, completed credits, and open progress from uAchieve or PeopleSoft Academic Requirements.",
-  },
-  {
-    name: "Canvas & Moodle",
-    status: "Needs a school",
-    detail:
-      "Read-only coursework sync is written. Each school still needs someone who studies there to add its URL and test it.",
-  },
-] as const;
 
 export function UniversitiesPage() {
   const [school, setSchool] = useState("");
@@ -130,73 +105,40 @@ export function UniversitiesPage() {
             </div>
           </div>
 
-          <div className="mt-14 grid gap-6 lg:grid-cols-2">
+          <h2 className="eyebrow mt-12">{UNIVERSITIES.length} supported schools</h2>
+          <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {UNIVERSITIES.map((u) => (
-              <div key={u.id} className="card flex flex-col justify-between p-7 sm:p-8">
-                <div>
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
-                      {u.location} · {u.sso}
-                    </span>
-                    <span className="inline-flex items-center gap-1.5 rounded-md bg-foreground px-2 py-0.5 font-mono text-[10.5px] font-semibold uppercase tracking-wider text-black">
-                      Supported
-                    </span>
-                  </div>
-                  <h2 className="poster mt-4 text-[clamp(1.75rem,1.3rem+1.3vw,2.4rem)]">
-                    {u.name}
-                  </h2>
-                  <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">{u.note}</p>
-
-                  <div className="mt-5 flex flex-wrap gap-2">
-                    {u.systems.map((sys) => (
-                      <span
-                        key={sys}
-                        className="rounded-md border border-border bg-black px-2.5 py-1 font-mono text-[11.5px] text-foreground/85"
-                      >
-                        {sys}
-                      </span>
-                    ))}
-                  </div>
-
-                  <ul className="mt-6 space-y-2.5 border-t border-border pt-5">
-                    {u.pulls.map((item) => (
-                      <li
-                        key={item}
-                        className="flex items-start gap-2.5 text-[14.5px] text-foreground/85"
-                      >
-                        <CheckCircle2
-                          className="mt-0.5 size-4 flex-none text-muted-foreground"
-                          aria-hidden
-                        />
-                        <span>{item}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </div>
+              <UniversityCard key={u.id} university={u} />
             ))}
-          </div>
+          </ul>
 
           <div className="mt-16 border-t-[1.5px] border-border pt-14">
             <p className="eyebrow">Platform adapters</p>
             <h2 className="poster mt-3 text-[clamp(2rem,1.4rem+2.2vw,3.1rem)]">
               Shared adapters across schools.
             </h2>
-            <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              {ADAPTERS.map((a) => (
-                <div key={a.name} className="card p-6">
-                  <span className="rounded-md border border-border bg-black px-2 py-0.5 font-mono text-[10.5px] uppercase tracking-wider text-muted-foreground">
-                    {a.status}
-                  </span>
-                  <h3 className="mt-4 font-display text-[19px] font-bold tracking-[-0.02em]">
-                    {a.name}
-                  </h3>
-                  <p className="mt-2 text-[14px] leading-relaxed text-muted-foreground">
-                    {a.detail}
-                  </p>
-                </div>
-              ))}
-            </div>
+            <ul className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {DRIVERS.map((driver) => {
+                const count = schoolCount(driver);
+                return (
+                  <li key={driver} className="card p-4">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <h3 className="font-display text-[17px] font-bold tracking-[-0.02em]">
+                        {ADAPTERS[driver].name}
+                      </h3>
+                      <span className="flex-none font-mono text-[11.5px] text-muted-foreground">
+                        {count === 0
+                          ? "Needs a school"
+                          : `${count} ${count === 1 ? "school" : "schools"}`}
+                      </span>
+                    </div>
+                    <p className="mt-2 text-[13.5px] leading-snug text-muted-foreground">
+                      {ADAPTERS[driver].detail}
+                    </p>
+                  </li>
+                );
+              })}
+            </ul>
           </div>
 
           <div className="mt-16 grid gap-10 border-t-[1.5px] border-border pt-14 lg:grid-cols-12">
