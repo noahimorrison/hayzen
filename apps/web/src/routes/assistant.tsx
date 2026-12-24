@@ -478,7 +478,7 @@ export function EmptyStateView({
     <div className="enter flex min-h-full w-full flex-col px-5 py-4">
       <div className="mx-auto my-auto flex w-full max-w-[var(--chat-width)] flex-col">
         <HayzenMark className="mb-4 h-7 w-8 text-foreground" />
-        <h2 className="text-[1.4rem] font-semibold tracking-tight folder:font-display folder:font-bold folder:tracking-normal folder:text-[2.15rem] folder:leading-tight">
+        <h2 className="text-[1.4rem] font-semibold tracking-tight folder:text-[1.75rem] folder:leading-tight">
           What should Hayzen do?
         </h2>
         <p className="mt-1 text-[0.8125rem] text-fg-muted">

@@ -1,6 +1,7 @@
 import type { CourseSyllabus, MaterialId, Change } from "@hayzen/contracts";
 import {
   AlertCircle,
+  ArrowRight,
   Bot,
   Check,
   GitCompareArrows,
@@ -70,7 +71,7 @@ export function useChangeAction() {
   return { run, busy, error };
 }
 
-/** Unified-diff style block: `- old` / `+ new`. */
+/** What the value was, and what it becomes. */
 export function DiffBlock({
   change,
   compact,
@@ -81,30 +82,28 @@ export function DiffBlock({
   const now = useNow();
   const isNew = change.field === "new_assessment" || change.field === "new_task";
   return (
-    <div
-      className={cx(
-        "overflow-hidden rounded-lg border border-border/70 font-mono text-xs leading-relaxed",
-        compact && "text-[0.72rem]",
-      )}
-    >
-      <div className="flex items-center justify-between border-b border-border/60 bg-muted/40 px-2.5 py-1 font-sans text-[0.65rem] text-muted-foreground">
-        <span className="font-semibold uppercase tracking-wider">{FIELD_LABEL[change.field]}</span>
-      </div>
-      {!isNew && (
-        <div className="flex gap-2 bg-error-surface/80 px-2.5 py-1 text-destructive-foreground">
-          <span aria-hidden className="select-none opacity-70">
-            −
-          </span>
-          <span className="min-w-0 break-words tabular-nums line-through decoration-destructive/50">
-            {changeValueLabel(change, "old", now) || "—"}
-          </span>
-        </div>
-      )}
-      <div className="flex gap-2 bg-success-surface/80 px-2.5 py-1 text-success-foreground">
-        <span aria-hidden className="select-none opacity-70">
-          +
-        </span>
-        <span className="min-w-0 break-words font-semibold tabular-nums">
+    <div>
+      <p className="text-[0.8125rem] text-muted-foreground">{FIELD_LABEL[change.field]}</p>
+      <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1 tabular-nums leading-snug">
+        {!isNew && (
+          <>
+            <span
+              className={cx(
+                "min-w-0 break-words text-muted-foreground line-through",
+                compact ? "text-[0.9375rem]" : "text-[1.0625rem]",
+              )}
+            >
+              {changeValueLabel(change, "old", now) || "none"}
+            </span>
+            <ArrowRight aria-label="becomes" className="size-4 flex-none self-center" />
+          </>
+        )}
+        <span
+          className={cx(
+            "min-w-0 break-words font-semibold text-success-foreground",
+            compact ? "text-[0.9375rem]" : "text-[1.0625rem]",
+          )}
+        >
           {changeValueLabel(change, "new", now)}
         </span>
       </div>
@@ -196,28 +195,26 @@ export function ChangeCard({
     <div
       ref={ref}
       className={cx(
-        "overflow-hidden rounded-xl border border-border/60 bg-card/40 shadow-xs/5 transition-shadow",
+        "card overflow-hidden transition-shadow",
         focused && "border-primary ring-2 ring-primary/40",
       )}
     >
-      <div className="flex flex-wrap items-center gap-2 border-b border-border/50 px-3.5 py-2.5">
-        <CourseTag course={course} />
-        <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
-          {change.entityTitle}
-        </span>
+      <div className="flex flex-wrap items-center gap-x-3 px-4 pt-3.5">
+        <CourseTag course={course} className="text-fg-muted" />
+        <span className="min-w-0 flex-1 truncate font-semibold">{change.entityTitle}</span>
         {change.status !== "pending" && (
           <Badge variant={status.variant} size="sm">
             {status.word}
           </Badge>
         )}
-        <span className="text-[0.7rem] tabular-nums text-muted-foreground">
+        <span className="text-[0.8125rem] tabular-nums text-muted-foreground">
           {relativeTime(change.createdAt, now)}
         </span>
       </div>
 
-      <div className={cx("space-y-2.5 px-3.5", compact ? "py-2.5" : "py-3")}>
+      <div className={cx("space-y-3 px-4", compact ? "py-2.5" : "pb-4 pt-2.5")}>
         <DiffBlock change={change} compact={compact} />
-        <p className="text-xs leading-relaxed text-muted-foreground">{change.reason}</p>
+        <p className="text-[0.875rem] leading-snug text-muted-foreground">{change.reason}</p>
         <div className="flex flex-wrap items-center gap-1.5">
           {change.field === "syllabus" ? (
             <SyllabusReview syllabus={change.newValue as CourseSyllabus} />
@@ -231,7 +228,7 @@ export function ChangeCard({
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-1.5 border-t border-border/50 bg-muted/20 px-3.5 py-2">
+      <div className="flex flex-wrap items-center gap-1.5 border-t border-border px-4 py-2.5">
         <span className="mr-auto flex items-center gap-1.5 text-xs text-muted-foreground">
           {proposer.icon} {proposer.label}
         </span>
@@ -297,12 +294,12 @@ export function CompactChange({ change }: { readonly change: Change }) {
     : undefined;
   const isNew = change.field === "new_assessment" || change.field === "new_task";
   return (
-    <div className="py-2.5 first:pt-0">
-      <div className="flex min-w-0 items-center gap-1.5 text-[0.8125rem]">
+    <div className="py-3">
+      <div className="flex min-w-0 items-center gap-2.5 text-[0.875rem]">
         <CourseTag course={course} className="flex-none" />
         <span className="truncate font-medium text-foreground">{change.entityTitle}</span>
       </div>
-      <p className="mt-1 text-[0.8125rem] tabular-nums">
+      <p className="mt-1 text-[0.875rem] tabular-nums">
         <span className="text-muted-foreground">{FIELD_LABEL[change.field]}: </span>
         {!isNew && (
           <span className="text-muted-foreground line-through">

@@ -17,7 +17,6 @@ import {
   CircleDot,
   ExternalLink,
   FlaskConical,
-  GraduationCap,
   ListChecks,
   Plus,
   RotateCcw,
@@ -125,14 +124,11 @@ function ProfileCard() {
     <div className="card mb-7 overflow-hidden">
       <div className="flex flex-wrap items-start gap-x-6 gap-y-4 px-4 py-4">
         <div className="flex min-w-0 flex-1 basis-64 items-start gap-3">
-          <span className="grid size-10 flex-none place-items-center rounded-lg bg-brand-soft text-brand-ink">
-            <GraduationCap size={18} />
-          </span>
           <div className="min-w-0">
-            <p className="text-[0.95rem] font-semibold leading-snug">
+            <p className="text-balance text-[1.25rem] font-semibold leading-snug">
               {profile?.program ?? semester.degreeAudit?.program ?? "Program not synced yet"}
             </p>
-            <p className="mt-0.5 text-[0.75rem] text-fg-muted">{uni.name}</p>
+            <p className="mt-0.5 text-[0.875rem] text-fg-muted">{uni.name}</p>
             {profile?.academicStanding && (
               <span
                 className={cx(
@@ -170,14 +166,14 @@ function ProfileCard() {
       </div>
       {earned !== undefined && required !== undefined && required > 0 && (
         <div className="px-4 pb-3">
-          <div className="relative h-1.5 overflow-hidden rounded-full bg-surface-3">
+          <div className="relative h-2 overflow-hidden rounded-full bg-surface-3">
             <div
-              className="absolute inset-y-0 left-0 rounded-full bg-brand"
+              className="absolute inset-y-0 left-0 bg-brand"
               style={{ width: `${Math.min(100, (earned / required) * 100)}%` }}
             />
             {semester.degreeAudit?.inProgressCredits !== undefined && (
               <div
-                className="absolute inset-y-0 rounded-full bg-brand/35"
+                className="absolute inset-y-0 bg-brand/35"
                 style={{
                   left: `${Math.min(100, (earned / required) * 100)}%`,
                   width: `${Math.max(0, Math.min(100 - (earned / required) * 100, (semester.degreeAudit.inProgressCredits / required) * 100))}%`,
@@ -185,7 +181,7 @@ function ProfileCard() {
               />
             )}
           </div>
-          <p className="nums mt-1 text-[0.68rem] text-fg-subtle">
+          <p className="nums mt-1.5 text-[0.8125rem] text-fg-subtle">
             {Math.round((earned / required) * 100)}% of degree credits complete
           </p>
         </div>
@@ -194,10 +190,8 @@ function ProfileCard() {
         <dl className="grid grid-cols-2 border-t border-line @lg/page:grid-cols-4">
           {shown.map(([k, v]) => (
             <div key={k} className="-mb-px -mr-px border-b border-r border-line px-4 py-2">
-              <dt className="text-[0.62rem] font-medium uppercase tracking-[0.06em] text-fg-subtle">
-                {k}
-              </dt>
-              <dd className="truncate text-[0.78rem]" title={v}>
+              <dt className="text-[0.8125rem] text-fg-subtle">{k}</dt>
+              <dd className="truncate text-[0.875rem] font-medium" title={v}>
                 {v}
               </dd>
             </div>

@@ -110,7 +110,7 @@ export function hasWeekendItems(plan: ReadonlyArray<DayPlan>): boolean {
 }
 
 // ── Weekly timetable ─────────────────────────────────────────────────────────
-const HOUR_PX = 44;
+const HOUR_PX = 50;
 const DAY_START = 8;
 const DAY_END = 21;
 const TIME_COL_PX = 52;
@@ -205,22 +205,19 @@ export function Timetable({
         {days.map((d) => (
           <div
             key={d.date}
-            className={cx(
-              "flex items-baseline gap-1.5 border-b border-l border-line px-2.5 py-2",
-              d.date === today && "bg-brand-soft",
-            )}
+            className={cx("flex items-baseline gap-1.5 border-b border-l border-line px-2.5 py-2")}
           >
             <span
               className={cx(
-                "text-[0.72rem] font-medium uppercase tracking-wide",
-                d.date === today ? "text-brand-ink" : "text-fg-subtle",
+                "text-[0.8125rem]",
+                d.date === today ? "font-medium text-brand-ink" : "text-fg-subtle",
               )}
             >
               {weekdayOf(d.date)}
             </span>
             <span
               className={cx(
-                "nums text-[0.95rem] font-semibold",
+                "nums text-[1rem] font-semibold leading-none",
                 d.date === today && "text-brand-ink",
               )}
             >
@@ -262,16 +259,14 @@ export function Timetable({
                       onClick={onOpenCourse && (() => onOpenCourse(a.courseId))}
                       title={`${course?.code ?? ""} ${a.title} · ${dueLabel(a.due, now, a.due?.tz)}${handedIn ? ` · ${handedIn}` : ""}`}
                       className={cx(
-                        "block truncate rounded border-l-2 px-1.5 py-0.5 text-[0.68rem] leading-tight",
+                        "line-clamp-2 rounded-[5px] px-1.5 py-1 text-[0.75rem] leading-tight",
                         isDone(a)
-                          ? "border-fg-subtle bg-surface-2 text-fg-subtle line-through"
+                          ? "bg-surface-2 text-fg-subtle line-through"
                           : isPastWork(u.status)
-                            ? "border-line-strong bg-surface-2 text-fg-subtle opacity-70"
-                            : u.status === "overdue" || u.status === "due_today"
-                              ? "border-bad bg-bad-soft text-bad"
-                              : u.status === "due_soon"
-                                ? "border-warn bg-warn-soft text-warn"
-                                : "border-line-strong bg-surface-2 text-fg-muted",
+                            ? "bg-surface-2 text-fg-subtle opacity-70"
+                            : u.status === "overdue" || !course
+                              ? "bg-bad-soft text-bad"
+                              : COURSE_COLOR[course.color].chip,
                       )}
                     >
                       <span className="font-mono font-semibold">{course?.code}</span> {a.title}
@@ -290,7 +285,7 @@ export function Timetable({
           {hours.map((h, i) => (
             <span
               key={h}
-              className="nums absolute right-1.5 -translate-y-1/2 font-mono text-[0.6rem] text-fg-subtle"
+              className="nums absolute right-1.5 -translate-y-1/2 text-[0.75rem] text-fg-subtle"
               style={{ top: i * HOUR_PX }}
             >
               {i === 0 ? "" : hourLabel(h)}
@@ -314,10 +309,7 @@ export function Timetable({
           return (
             <div
               key={d.date}
-              className={cx(
-                "relative border-l border-line",
-                d.date === today && "bg-brand-soft/40",
-              )}
+              className={cx("relative border-l border-line", d.date === today && "bg-brand/4")}
               style={{ height: hours.length * HOUR_PX }}
             >
               {hours.map((h, i) => (
@@ -340,25 +332,26 @@ export function Timetable({
                     key={m.id}
                     onClick={onOpenCourse && course ? () => onOpenCourse(course.id) : undefined}
                     className={cx(
-                      "absolute inset-x-1 overflow-hidden rounded-md border-l-[3px] px-1.5 text-[0.68rem] leading-tight",
+                      "absolute inset-x-1 overflow-hidden rounded-md px-2 text-[0.8125rem] leading-tight",
                       height < 40 ? "py-px" : "py-1",
-                      color ? `${color.soft} ${color.text}` : "bg-surface-2 text-fg-muted",
+                      color?.chip ?? "bg-surface-2 text-fg-muted",
                     )}
                     style={{
                       top: top + 1,
                       height,
-                      borderLeftColor: "currentColor",
+                      // Solid, so hour lines don't run through the text.
+                      ...(course && {
+                        backgroundColor: `color-mix(in srgb, var(--${course.color}) var(--soft-mix), var(--surface))`,
+                      }),
                       ...columnStyle(slots.get(m.id)),
                     }}
                     title={`${course?.code ?? m.courseCode ?? ""} ${m.kind} ${clockLabel(m.startTime)}–${clockLabel(m.endTime)}${m.location ? ` · ${m.location}` : ""}${m.instructor ? ` · ${m.instructor}` : ""}`}
                   >
                     <span className="flex flex-wrap items-center gap-x-1 gap-y-0.5">
-                      <span className="whitespace-nowrap font-mono font-bold">
+                      <span className="nums whitespace-nowrap font-semibold">
                         {course?.code ?? m.courseCode}
                       </span>
-                      <span className="flex-none rounded bg-black/10 px-1 font-mono text-[0.56rem] font-semibold dark:bg-white/10">
-                        {MEETING_KIND_SHORT[m.kind]}
-                      </span>
+                      <span className="flex-none text-fg-muted">{MEETING_KIND_SHORT[m.kind]}</span>
                     </span>
                     {height > 34 && m.location && (
                       <span className="mt-0.5 block truncate text-fg">{m.location}</span>
@@ -405,11 +398,11 @@ export function Timetable({
                 local.minutesOfDay >= firstHour * 60 &&
                 local.minutesOfDay <= lastHour * 60 && (
                   <div
-                    className="absolute inset-x-0 z-10 h-px bg-bad"
+                    className="absolute inset-x-0 z-10 h-0.5 -translate-y-1/2 bg-brand"
                     style={{ top: ((local.minutesOfDay - firstHour * 60) / 60) * HOUR_PX }}
                     aria-label="Now"
                   >
-                    <span className="absolute -left-1 -top-[3px] size-[7px] rounded-full bg-bad" />
+                    <span className="absolute -left-1 -top-[3px] size-2 rounded-full bg-brand" />
                   </div>
                 )}
             </div>
@@ -498,7 +491,7 @@ export function MonthGrid({
                     className={cx(
                       "nums mb-1 grid size-6 cursor-pointer place-items-center rounded-full text-[0.75rem] font-medium hover:bg-hover",
                       date === today
-                        ? "bg-brand text-brand-fg hover:bg-brand"
+                        ? "bg-brand font-semibold text-brand-fg hover:bg-brand"
                         : inMonth
                           ? "text-fg"
                           : "text-fg-subtle",

@@ -1925,7 +1925,7 @@ function DevicesGroup() {
                 </div>
 
                 <div className="min-w-0 flex-1 space-y-2.5 text-xs">
-                  <span className="block font-medium text-foreground folder:font-display folder:text-base folder:font-bold">
+                  <span className="block font-medium text-foreground folder:text-base">
                     Scan with your phone or iPad camera
                   </span>
 
@@ -1935,15 +1935,12 @@ function DevicesGroup() {
                       <>Point the Camera app at the QR code and open the link.</>,
                       <>
                         On iPhone or iPad, tap{" "}
-                        <strong className="font-medium text-foreground folder:font-bold">
+                        <strong className="font-medium text-foreground">
                           Share &rarr; Add to Home Screen
                         </strong>
                         , then open Hayzen from the Home Screen. On Android, open the browser menu
                         &rarr;{" "}
-                        <strong className="font-medium text-foreground folder:font-bold">
-                          Add to Home screen
-                        </strong>
-                        .
+                        <strong className="font-medium text-foreground">Add to Home screen</strong>.
                       </>,
                     ].map((step, i) => (
                       <li key={i} className="folder:flex folder:items-start folder:gap-3">

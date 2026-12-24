@@ -108,7 +108,7 @@ export default function WelcomeRoute() {
           {reopened ? "Go to Today" : "Skip setup"}
         </Button>
       </div>
-      <h1 className="text-2xl font-semibold tracking-tight text-foreground folder:font-display folder:text-[2rem] folder:font-bold folder:tracking-normal">
+      <h1 className="text-2xl font-semibold tracking-tight text-foreground folder:text-[1.75rem]">
         {reopened ? "Set up Hayzen" : "Welcome to Hayzen"}
       </h1>
       <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted-foreground">

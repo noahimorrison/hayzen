@@ -28,7 +28,6 @@ import {
 } from "@hayzen/core";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import {
-  ArrowLeft,
   Ban,
   ChevronRight,
   CircleCheck,
@@ -52,7 +51,15 @@ import {
 } from "lucide-react";
 import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { isManualAssessment } from "~/components/AddDialogs";
-import { EmptyNote, InlineError, PageHeader, Section, SourceChip } from "~/components/bits";
+import {
+  EmptyNote,
+  InlineError,
+  PageHeader,
+  Section,
+  SourceChip,
+  CourseTag,
+  Progress,
+} from "~/components/bits";
 import { useAttachToAi } from "~/components/chat/ComposerContextChips";
 import { Menu, MenuItem, MenuPopup, MenuSeparator, MenuTrigger } from "~/components/ui/menu";
 import { Slider } from "~/components/controls";
@@ -61,7 +68,6 @@ import { Button, buttonVariants } from "~/components/ui/button";
 import { Collapsible, CollapsiblePanel } from "~/components/ui/collapsible";
 import {
   availabilityLabel,
-  COURSE_COLOR,
   countdownLabel,
   cx,
   daysBetween,
@@ -586,10 +592,10 @@ function AssessmentTable(props: {
 
   const table = (
     <div className="card overflow-x-auto">
-      <table className="w-full min-w-[480px] table-fixed border-collapse text-[0.8125rem]">
+      <table className="w-full min-w-[560px] table-fixed border-collapse text-[0.8125rem]">
         <colgroup>
           <col />
-          <col className="w-[9.25rem]" />
+          <col className="w-[10.5rem]" />
           <col className={props.grades.categoryMode ? "w-[4.5rem]" : "w-[5.5rem]"} />
           <col className="w-[6rem]" />
         </colgroup>
@@ -677,7 +683,7 @@ function AssessmentTable(props: {
                 <td
                   className={cx(
                     "nums px-2 py-2 leading-snug",
-                    overdue ? "font-medium text-bad" : "text-fg-subtle",
+                    overdue ? "font-medium text-bad" : "whitespace-nowrap text-fg-subtle",
                   )}
                 >
                   {overdue && "Overdue · "}
@@ -1325,6 +1331,40 @@ export default function CourseDetailPage() {
   return <CourseDetail key={courseId} courseId={courseId} />;
 }
 
+/** Every course one click away, without going back to the list. */
+function CourseTabs({
+  courses,
+  active,
+}: {
+  readonly courses: ReadonlyArray<Course>;
+  readonly active: string;
+}) {
+  return (
+    <nav
+      aria-label="Courses"
+      className="mb-6 flex gap-6 overflow-x-auto border-b border-line [scrollbar-width:none]"
+    >
+      {courses.map((c) => (
+        <Link
+          key={c.id}
+          to="/courses/$courseId"
+          params={{ courseId: c.id }}
+          aria-current={c.id === active ? "page" : undefined}
+          title={c.name}
+          className={cx(
+            "flex-none border-b-2 pb-2.5 pt-1 transition-colors",
+            c.id === active
+              ? "border-brand text-fg"
+              : "border-transparent text-fg-muted hover:text-fg",
+          )}
+        >
+          <CourseTag course={c} className="!text-[0.875rem]" />
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
 /** Click and drag both attach this exact course, never a prewritten message. */
 function AskAboutCourse({ course }: { readonly course: Course }) {
   const attach = useAttachToAi();
@@ -1471,60 +1511,52 @@ function CourseDetail({ courseId }: { readonly courseId: string }) {
 
   return (
     <div className="enter">
-      <Link
-        to="/courses"
-        className="mb-3 inline-flex items-center gap-1 text-[0.75rem] text-fg-subtle hover:text-fg"
-      >
-        <ArrowLeft size={14} /> Courses
-      </Link>
-      <PageHeader
-        title={course.name}
-        note={
-          <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span className={cx("chip font-mono", COURSE_COLOR[course.color].chip)}>
-              {course.code}
-            </span>
+      <CourseTabs courses={semester.courses} active={course.id} />
+      <header className="mb-7 flex flex-wrap items-start justify-between gap-x-10 gap-y-4">
+        <div className="min-w-0 flex-1 basis-80">
+          <h1 className="text-balance text-[1.75rem] font-semibold leading-tight">{course.name}</h1>
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[0.875rem] text-fg-muted">
             {course.instructor && <span>{course.instructor}</span>}
             {course.email && <InstructorEmail email={course.email} />}
+            {nextClassLabel && <span className="nums">{nextClassLabel}</span>}
             <LmsHomeLink course={course} demo={isDemo} />
             <LmsUpdates course={course} demo={isDemo} />
-          </span>
-        }
-        actions={
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <div className="flex items-center gap-2">
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => setAddDialog({ kind: "assessment", courseId: course.id })}
-              >
-                <Plus /> Assessment
-              </Button>
-              <Button
-                size="icon-sm"
-                variant="ghost"
-                aria-label={`Edit ${course.code}`}
-                title="Name, colour and instructor"
-                onClick={() => setAddDialog({ kind: "course", courseId: course.id })}
-              >
-                <Pencil />
-              </Button>
-              <AskAboutCourse course={course} />
-            </div>
-            {s.currentPercent !== null ? (
-              <div className="text-right">
-                <div className="nums text-[1.6rem] font-semibold leading-none">
-                  {pct(s.currentPercent)}{" "}
-                  <span className="text-[1rem] text-fg-muted">
-                    {currentLetterGrade(course, s.currentPercent)}
-                  </span>
-                </div>
-                <div className="nums text-xs text-fg-subtle">{gradeBasis(course, s)}</div>
-              </div>
-            ) : null}
           </div>
-        }
-      />
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setAddDialog({ kind: "assessment", courseId: course.id })}
+            >
+              <Plus /> Assessment
+            </Button>
+            <AskAboutCourse course={course} />
+            <Button
+              size="icon-sm"
+              variant="ghost"
+              aria-label={`Edit ${course.code}`}
+              title="Name, colour and instructor"
+              onClick={() => setAddDialog({ kind: "course", courseId: course.id })}
+            >
+              <Pencil />
+            </Button>
+          </div>
+        </div>
+        {s.currentPercent !== null && (
+          <div className="w-52 flex-none">
+            <div className="flex items-baseline gap-2">
+              <span className="nums text-[2.25rem] font-semibold leading-none tracking-tight">
+                {pct(s.currentPercent)}
+              </span>
+              <span className="text-[1.125rem] font-medium text-fg-muted">
+                {currentLetterGrade(course, s.currentPercent)}
+              </span>
+            </div>
+            <Progress value={s.gradedWeight / 100} className="mt-3" />
+            <p className="nums mt-1.5 text-[0.8125rem] text-fg-muted">{gradeBasis(course, s)}</p>
+          </div>
+        )}
+      </header>
       <InlineError message={error} />
 
       <div className="grid grid-cols-1 gap-x-8 @min-[58rem]/page:grid-cols-[minmax(0,1fr)_340px]">

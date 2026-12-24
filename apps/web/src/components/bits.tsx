@@ -16,18 +16,19 @@ export function CourseTag({
   readonly className?: string | undefined;
 }) {
   if (!course && !code) return null;
-  const color = course ? COURSE_COLOR[course.color] : null;
   return (
     <span
       className={cx(
-        "chip font-mono tracking-tight",
-        color ? color.chip : "bg-surface-2 text-fg-muted",
+        "nums inline-flex items-center gap-1.5 whitespace-nowrap text-[0.8125rem] font-medium",
         className,
       )}
     >
       <span
         aria-hidden
-        className={cx("size-1.5 rounded-full", color ? color.bar : "bg-fg-subtle")}
+        className={cx(
+          "size-2 flex-none rounded-full",
+          course ? COURSE_COLOR[course.color].bar : "bg-fg-subtle",
+        )}
       />
       {course?.code ?? code}
     </span>
@@ -127,7 +128,7 @@ export function PageHeader(props: {
   return (
     <header className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
       <div className="min-w-0">
-        <h1 className="text-[1.35rem] font-semibold tracking-tight text-fg folder:font-display folder:font-bold folder:tracking-normal folder:text-[1.75rem] folder:leading-tight">
+        <h1 className="text-[1.35rem] font-semibold tracking-tight text-fg folder:text-[1.75rem] folder:leading-tight">
           {props.title}
         </h1>
         {props.note && <div className="mt-1 text-[0.8125rem] text-fg-muted">{props.note}</div>}
@@ -148,8 +149,8 @@ export function Section(props: {
   return (
     <section className={cx("mb-7", props.className)}>
       <div className="mb-2 flex items-center justify-between gap-4">
-        <h2 className="flex items-center gap-1.5 text-[0.8125rem] font-semibold text-fg">
-          {props.icon && <span className="text-fg-subtle">{props.icon}</span>}
+        <h2 className="flex items-center gap-1.5 text-[0.8125rem] font-semibold text-fg folder:text-[1rem]">
+          {props.icon && <span className="text-fg-subtle folder:hidden">{props.icon}</span>}
           {props.title}
         </h2>
         {props.aside && <div className="text-xs text-fg-muted">{props.aside}</div>}
@@ -201,13 +202,13 @@ export function Stat(props: {
 }) {
   return (
     <div className={cx("min-w-0", props.className)}>
-      <div className="flex items-center gap-1.5 text-[0.6875rem] font-medium uppercase tracking-[0.06em] text-fg-subtle">
+      <div className="flex items-center gap-1.5 text-[0.6875rem] font-medium uppercase tracking-[0.06em] text-fg-subtle folder:text-[0.8125rem] folder:normal-case folder:tracking-normal">
         {props.icon}
         {props.label}
       </div>
       <div
         className={cx(
-          "nums mt-1 truncate text-[0.95rem] font-semibold",
+          "nums mt-1 truncate text-[0.95rem] font-semibold folder:text-[1.25rem] folder:leading-tight",
           props.tone === "accent" && "text-brand-ink",
           props.tone === "warn" && "text-warn",
           props.tone === "bad" && "text-bad",
@@ -216,7 +217,7 @@ export function Stat(props: {
       >
         {props.value}
       </div>
-      {props.sub && <div className="mt-0.5 truncate text-[0.72rem] text-fg-muted">{props.sub}</div>}
+      {props.sub && <div className="mt-1 truncate text-[0.75rem] text-fg-muted">{props.sub}</div>}
     </div>
   );
 }

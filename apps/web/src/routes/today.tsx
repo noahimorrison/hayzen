@@ -20,13 +20,12 @@ import {
   ChevronRight,
   CircleCheck,
   ExternalLink,
-  Sparkles,
+  MapPin,
 } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import {
   CourseTag,
   EmptyNote,
-  MOD_KEY,
   PageHeader,
   Section,
   SourceChip,
@@ -34,11 +33,11 @@ import {
 } from "~/components/bits";
 import { Button } from "~/components/ui/button";
 import { CompactChange } from "~/components/ChangeCard";
-import { Kbd, KbdGroup } from "~/components/ui/kbd";
 import {
   availabilityLabel,
-  COURSE_COLOR,
+  countdownLabel,
   cx,
+  daysBetween,
   durationLabel,
   formatDay,
   pct,
@@ -357,9 +356,7 @@ export function CoursePills({
   );
 }
 
-/** Toggle row living inside a `divided` list card. */
-const MARGIN_LABEL =
-  "mb-2 text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-fg-subtle";
+const MARGIN_LABEL = "mb-2.5 text-[1rem] font-semibold";
 
 /** Changes Hayzen found that wait for the student's answer. The rest live in the Inbox. */
 function NeedsYourOk() {
@@ -369,7 +366,7 @@ function NeedsYourOk() {
   return (
     <section className="mb-7">
       <h2 className={MARGIN_LABEL}>Needs your OK</h2>
-      <div className="divide-y divide-line">
+      <div className="card divide-y divide-line px-4">
         {pending.slice(0, 2).map((c) => (
           <CompactChange key={c.id} change={c} />
         ))}
@@ -389,21 +386,19 @@ function NeedsYourOk() {
 
 interface AheadItem {
   readonly key: string;
-  readonly date: string;
+  readonly date: IsoDate;
   readonly course: Course | undefined;
   readonly code: string | undefined;
   readonly title: string;
   readonly detail: string;
-  readonly courseId: string | undefined;
 }
 
-/** Exams and deadlines after tomorrow, soonest first: the semester's next landmarks. */
-function ComingUpMargin({ after }: { readonly after: string }) {
+/** Exams and deadlines after tomorrow, soonest first. */
+function ComingUp({ today, after }: { readonly today: IsoDate; readonly after: IsoDate }) {
   const semester = useSemester();
   const now = useNow();
   const { settings } = useHayzen();
   const tz = settings?.timezone ?? "America/Toronto";
-  const today = getLocalParts(now, tz).date;
   const items = useMemo(() => {
     const out: AheadItem[] = [];
     for (const { exam, course } of upcomingExams(semester, today)) {
@@ -413,95 +408,94 @@ function ComingUpMargin({ after }: { readonly after: string }) {
         date: exam.date,
         course,
         code: exam.courseCode,
-        title: exam.examType,
+        title: `${exam.examType} exam`,
         detail: [
           exam.deferral?.status === "submitted" ? "Tentative" : "",
           exam.deferral?.timeTba ? "Time TBA" : clockLabel(exam.startTime),
           exam.location,
         ]
           .filter(Boolean)
-          .join(" · "),
-        courseId: course?.id,
+          .join(", "),
       });
     }
     const snap = selectToday(semester, now, tz);
-    for (const a of [...snap.urgentAssessments, ...snap.upcomingAssessments]) {
-      if (!a.assessment.due) continue;
-      const date = dueCalendarDate(a.assessment.due);
+    for (const { assessment: a, course } of [
+      ...snap.urgentAssessments,
+      ...snap.upcomingAssessments,
+    ]) {
+      if (!a.due) continue;
+      const date = dueCalendarDate(a.due);
       if (date <= after) continue;
       out.push({
-        key: a.assessment.id,
+        key: a.id,
         date,
-        course: a.course,
+        course,
         code: undefined,
-        title: a.assessment.title,
+        title: a.title,
         detail: [
-          a.assessment.due.dateOnly
-            ? null
-            : dueLabel(a.assessment.due, now, a.assessment.due.tz).split(" · ").pop(),
-          a.assessment.weight !== null ? pct(a.assessment.weight) : null,
+          a.weight !== null ? `Worth ${pct(a.weight)}` : null,
+          a.due.dateOnly ? null : dueLabel(a.due, now, a.due.tz).split(" · ").pop(),
         ]
           .filter(Boolean)
-          .join(" · "),
-        courseId: a.assessment.courseId,
+          .join(", "),
       });
     }
-    return out.sort((x, y) => x.date.localeCompare(y.date)).slice(0, 6);
+    return out.sort((x, y) => x.date.localeCompare(y.date)).slice(0, 7);
   }, [semester, now, tz, today, after]);
   if (items.length === 0)
     return (
-      <div className="mb-7 empty:hidden">
+      <div className="mb-8 empty:hidden">
         <ExamConflictAlert />
       </div>
     );
   return (
-    <section className="mb-7">
-      <h2 className={cx(MARGIN_LABEL, "flex items-center")}>
+    <section className="mb-8">
+      <h2 className={cx(MARGIN_LABEL, "flex items-baseline")}>
         Coming up
         <Link
           to="/calendar"
           search={{ view: "month" }}
-          className="ml-auto text-[0.6875rem] font-medium normal-case tracking-normal text-brand-ink hover:underline"
+          className="ml-auto text-[0.8125rem] font-medium tracking-normal text-brand-ink hover:underline"
         >
-          Calendar
+          Open calendar
         </Link>
       </h2>
       <ExamConflictAlert />
-      <ul className="space-y-2.5">
-        {items.map((it) => (
-          <li key={it.key} className="flex items-start gap-3">
-            <span className="nums w-12 flex-none pt-px text-[0.75rem] text-fg-muted">
-              {formatDay(it.date, { month: "short", day: "numeric" })}
-            </span>
-            <div className="min-w-0 flex-1 text-[0.8125rem]">
-              {it.courseId ? (
-                <Link
-                  to="/courses/$courseId"
-                  params={{ courseId: it.courseId }}
-                  title={it.title}
-                  className="line-clamp-2 break-words font-medium leading-snug hover:text-brand-ink"
-                >
-                  {it.title}
-                </Link>
-              ) : (
-                <span
-                  title={it.title}
-                  className="line-clamp-2 break-words font-medium leading-snug"
-                >
-                  {it.title}
-                </span>
-              )}
-              <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
-                <CourseTag course={it.course} code={it.code} className="flex-none" />
-                {it.detail && (
-                  <span className="nums text-[0.75rem] text-fg-muted" title={it.detail}>
-                    {it.detail}
-                  </span>
+      <ul className="card divided">
+        {items.map((it) => {
+          const title = <span className="block truncate font-medium">{it.title}</span>;
+          return (
+            <li
+              key={it.key}
+              className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 px-4 py-2.5"
+            >
+              <div className="min-w-0 text-[0.875rem]">
+                {it.course ? (
+                  <Link
+                    to="/courses/$courseId"
+                    params={{ courseId: it.course.id }}
+                    title={it.title}
+                    className="hover:text-brand-ink"
+                  >
+                    {title}
+                  </Link>
+                ) : (
+                  title
                 )}
+                <div className="nums mt-0.5 flex flex-wrap gap-x-3 text-[0.8125rem] text-fg-muted">
+                  <CourseTag course={it.course} code={it.code} className="!font-normal" />
+                  {it.detail && <span>{it.detail}</span>}
+                </div>
               </div>
-            </div>
-          </li>
-        ))}
+              <div className="nums text-right text-[0.875rem]">
+                {formatDay(it.date, { weekday: "short", month: "short", day: "numeric" })}
+                <div className="mt-0.5 text-[0.8125rem] text-fg-muted">
+                  {countdownLabel(daysBetween(today, it.date))}
+                </div>
+              </div>
+            </li>
+          );
+        })}
       </ul>
     </section>
   );
@@ -558,9 +552,9 @@ function YourTasks() {
     <section className="mb-7">
       <h2 className={MARGIN_LABEL}>Your tasks</h2>
       {visibleOpen.length > 0 && (
-        <ul className="space-y-1">
+        <ul className="card divided px-4">
           {visibleOpen.map((t) => (
-            <li key={t.id} className="flex items-start gap-2 py-0.5 text-[0.8125rem]">
+            <li key={t.id} className="flex items-start gap-2.5 py-2.5 text-[0.875rem]">
               <input
                 type="checkbox"
                 checked={false}
@@ -576,7 +570,7 @@ function YourTasks() {
               >
                 <span className="line-clamp-2 break-words leading-snug">{t.title}</span>
                 {t.due && (
-                  <span className="nums block text-[0.75rem] text-fg-muted">
+                  <span className="nums mt-0.5 block text-[0.8125rem] text-fg-muted">
                     {dueLabel(t.due, now, t.due.tz)}
                   </span>
                 )}
@@ -639,67 +633,6 @@ function YourTasks() {
   );
 }
 
-type PlanView = "timeline" | "week" | "month";
-
-/** Today is the timeline; Week and Month open the calendar on that view. */
-function ViewSwitch() {
-  const views: ReadonlyArray<{ readonly id: PlanView; readonly label: string }> = [
-    { id: "timeline", label: "Timeline" },
-    { id: "week", label: "Week" },
-    { id: "month", label: "Month" },
-  ];
-  return (
-    <div
-      role="group"
-      aria-label="View"
-      className="flex flex-none items-center rounded-lg border border-line p-0.5 text-[0.75rem] font-medium"
-    >
-      {views.map((v) =>
-        v.id === "timeline" ? (
-          <span
-            key={v.id}
-            aria-current="page"
-            className="rounded-md bg-surface-3 px-2.5 py-1 text-fg"
-          >
-            {v.label}
-          </span>
-        ) : (
-          <Link
-            key={v.id}
-            to="/calendar"
-            search={{ view: v.id }}
-            className="rounded-md px-2.5 py-1 text-fg-muted hover:text-fg"
-          >
-            {v.label}
-          </Link>
-        ),
-      )}
-    </div>
-  );
-}
-
-/** Search and ask from the bottom of the page: opens the palette, where Enter asks Hayzen. */
-function AskLine() {
-  const { setPaletteOpen } = useUi();
-  return (
-    <div className="sticky bottom-0 -mx-1 mt-4 bg-gradient-to-t @min-[58rem]/page:col-start-1 from-bg via-bg to-transparent px-1 pb-4 pt-6">
-      <button
-        type="button"
-        data-focus-fallback
-        onClick={() => setPaletteOpen(true)}
-        className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl border border-line bg-surface px-3.5 py-2.5 text-left text-[0.875rem] text-fg-subtle shadow-xs/5 transition-colors hover:border-line-strong hover:text-fg-muted"
-      >
-        <Sparkles size={15} className="flex-none text-fg-muted" />
-        <span className="flex-1">Ask or search anything about your semester</span>
-        <KbdGroup>
-          <Kbd>{MOD_KEY}</Kbd>
-          <Kbd>K</Kbd>
-        </KbdGroup>
-      </button>
-    </div>
-  );
-}
-
 /** "10:05 AM" from minutes of the local day. */
 function clockOf(minutes: number): string {
   const h = Math.floor(minutes / 60) % 24;
@@ -707,78 +640,40 @@ function clockOf(minutes: number): string {
   return clockLabel(`${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`);
 }
 
-function Lead({ lead, date }: { readonly lead: TodayLead; readonly date: string }) {
+/** The one thing to know right now: what's next, where it is, and what follows. */
+function NextUp({ lead, date }: { readonly lead: TodayLead; readonly date: string }) {
   return (
-    <header className="mb-7">
-      <p className="nums text-[0.8125rem] text-fg-muted">{date}</p>
-      <h1 className="mt-1 max-w-[34ch] text-[1.75rem] font-semibold leading-[1.15] tracking-[-0.02em] text-balance folder:font-display folder:font-bold folder:tracking-normal folder:text-[2.1rem] folder:leading-[1.1]">
-        {lead.headline}
-        {lead.place && <span className="text-fg-muted"> in {lead.place}</span>}.
+    <header className="mb-8">
+      <p className="nums text-[0.875rem] text-fg-muted">{date}</p>
+      <h1 className="mt-1 text-balance text-[1.875rem] font-semibold leading-tight">
+        {lead.headline}.
       </h1>
-      <div className="mt-2 flex flex-wrap items-start gap-x-6 gap-y-3">
-        {lead.follow && (
-          <p className="min-w-0 max-w-[62ch] flex-1 basis-72 text-[0.9375rem] leading-relaxed text-fg-muted">
-            {lead.follow}
-          </p>
-        )}
-        <div className="ml-auto">
-          <ViewSwitch />
+      {lead.place && (
+        <div className="mt-1.5 flex items-center gap-1.5 text-[1.0625rem] font-medium">
+          <MapPin aria-label="Where" className="size-4 flex-none text-brand-ink" />
+          {lead.place}
         </div>
-      </div>
-    </header>
-  );
-}
-
-function RailDot({ entry }: { readonly entry: DayEntry }) {
-  if (entry.kind === "free")
-    return (
-      <span className="block size-2.5 rounded-full border border-dashed border-fg-subtle bg-surface" />
-    );
-  const color = entry.course ? COURSE_COLOR[entry.course.color] : null;
-  if (entry.kind === "due")
-    return (
-      <span
-        className={cx("block size-2.5 rotate-45 rounded-[2px]", color?.bar ?? "bg-fg-subtle")}
-      />
-    );
-  if (entry.status === "done") return <span className="block size-2 rounded-full bg-line-strong" />;
-  return (
-    <span
-      className={cx(
-        "block size-2.5 rounded-full border-2 bg-surface",
-        color?.text ?? "text-fg-subtle",
-        "border-current",
-        entry.status === "in_progress" && (color?.bar ?? "bg-fg-subtle"),
       )}
-    />
+      {lead.follow && (
+        <p className="mt-1.5 max-w-[72ch] text-[0.9375rem] text-fg-muted">{lead.follow}</p>
+      )}
+    </header>
   );
 }
 
 function TimelineRow({
   time,
   timeClass,
-  dot,
   children,
-  last,
 }: {
   readonly time: ReactNode;
   readonly timeClass?: string | undefined;
-  readonly dot: ReactNode;
   readonly children: ReactNode;
-  readonly last?: boolean | undefined;
 }) {
   return (
-    <li className="group grid grid-cols-[4.75rem_1.25rem_minmax(0,1fr)] gap-x-2.5">
-      <span
-        className={cx("nums pt-[3px] text-right font-mono text-[0.72rem] text-fg-muted", timeClass)}
-      >
-        {time}
-      </span>
-      <span className="relative flex justify-center pt-[6px]">
-        {!last && <span aria-hidden className="absolute inset-y-0 top-3 w-px bg-line" />}
-        <span className="relative block">{dot}</span>
-      </span>
-      <div className={cx("min-w-0", last ? "pb-1" : "pb-4")}>{children}</div>
+    <li className="group grid grid-cols-[4.75rem_minmax(0,1fr)] gap-x-3 px-4 py-3">
+      <span className={cx("nums text-[0.875rem] text-fg-muted", timeClass)}>{time}</span>
+      <div className="min-w-0">{children}</div>
     </li>
   );
 }
@@ -796,17 +691,17 @@ function ClassBody({
       ? minutesLabel(entry.startMin - nowMin)
       : null;
   return (
-    <div className={cx(status === "done" && "opacity-50")}>
+    <div className={cx(status === "done" && "opacity-60")}>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <CourseTag course={course} code={meeting.courseCode} />
-        <span className="text-[0.875rem] font-medium">
+        <span className="text-[0.9375rem] font-medium">
           {meeting.kind === "OfficeHours" ? "Office hours" : meeting.kind}
         </span>
         {status === "in_progress" && <span className="chip bg-brand-soft text-brand-ink">Now</span>}
         {soon && <span className="chip bg-warn-soft text-warn">{soon}</span>}
       </div>
       {status !== "done" && (
-        <div className="nums mt-0.5 flex flex-wrap gap-x-3 text-[0.75rem] text-fg-muted">
+        <div className="nums mt-1 flex flex-wrap gap-x-3 text-[0.8125rem] text-fg-muted">
           <span>
             {clockLabel(meeting.startTime)} – {clockLabel(meeting.endTime)}
           </span>
@@ -830,10 +725,10 @@ function ExamBody({
       ? minutesLabel(startMin - nowMin)
       : null;
   return (
-    <div className={cx(status === "done" && "opacity-50")}>
+    <div className={cx(status === "done" && "opacity-60")}>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <CourseTag course={course} code={exam.courseCode} />
-        <span className="text-[0.875rem] font-medium">{examLabel(exam)}</span>
+        <span className="text-[0.9375rem] font-medium">{examLabel(exam)}</span>
         {status === "in_progress" && <span className="chip bg-brand-soft text-brand-ink">Now</span>}
         {soon && <span className="chip bg-warn-soft text-warn">{soon}</span>}
         {exam.deferral?.status === "submitted" && (
@@ -841,7 +736,7 @@ function ExamBody({
         )}
       </div>
       {status !== "done" && (
-        <div className="nums mt-0.5 flex flex-wrap gap-x-3 text-[0.75rem] text-fg-muted">
+        <div className="nums mt-1 flex flex-wrap gap-x-3 text-[0.8125rem] text-fg-muted">
           {startMin !== null && (
             <span>
               {clockLabel(exam.startTime)} – {clockLabel(exam.endTime)}
@@ -874,7 +769,7 @@ function DueBody({
           <Link
             to="/courses/$courseId"
             params={{ courseId: a.courseId }}
-            className="text-[0.875rem] font-medium hover:text-brand-ink"
+            className="text-[0.9375rem] font-medium underline-offset-4 hover:underline"
           >
             {a.title}
           </Link>
@@ -897,7 +792,7 @@ function DueBody({
             <span className="chip bg-warn-soft text-warn">Due</span>
           )}
         </div>
-        <p className="nums mt-0.5 text-[0.75rem] text-fg-muted">
+        <p className="nums mt-1 text-[0.8125rem] text-fg-muted">
           {[
             a.weight !== null ? pct(a.weight) : null,
             unseen
@@ -926,12 +821,12 @@ function FreeBody({
 }) {
   const start = nowMin !== null ? Math.max(entry.startMin, nowMin) : entry.startMin;
   return (
-    <div className="rounded-lg border border-dashed border-line-strong px-3 py-2">
-      <p className="text-[0.8125rem]">
+    <div>
+      <p className="text-[0.9375rem] leading-tight">
         <span className="font-medium">Free until {clockOf(entry.endMin)}</span>
         <span className="nums text-fg-muted"> · {durationLabel(entry.endMin - start)}</span>
       </p>
-      {best && <p className="mt-0.5 text-[0.75rem] text-fg-muted">Best used on {best}</p>}
+      {best && <p className="mt-1 text-[0.875rem] text-fg-muted">Best used on {best}</p>}
     </div>
   );
 }
@@ -956,16 +851,18 @@ function DayTimeline({
   const rows: ReactNode[] = [];
   let nowShown = nowMin === null;
   const nowRow = (key: string) => (
-    <TimelineRow
+    <li
       key={key}
-      time={clockOf(nowMin ?? 0)}
-      timeClass="font-semibold !text-brand-ink"
-      dot={<span className="block size-2 rounded-full bg-brand" />}
+      aria-label="Now"
+      className="grid grid-cols-[4.75rem_minmax(0,1fr)] items-center gap-x-3 px-4 py-1.5"
     >
-      <span aria-label="Now" className="mt-[7px] block h-px bg-brand" />
-    </TimelineRow>
+      <span className="nums text-[0.875rem] font-medium text-brand-ink">
+        {clockOf(nowMin ?? 0)}
+      </span>
+      <span aria-hidden className="h-0.5 rounded-full bg-brand" />
+    </li>
   );
-  entries.forEach((e, i) => {
+  entries.forEach((e) => {
     const at = (e.kind === "due" ? e.atMin : e.startMin) ?? 24 * 60;
     if (
       !nowShown &&
@@ -976,15 +873,9 @@ function DayTimeline({
       rows.push(nowRow("now"));
       nowShown = true;
     }
-    const last = i === entries.length - 1 && nowShown;
     if (e.kind === "class") {
       rows.push(
-        <TimelineRow
-          key={e.meeting.id}
-          time={clockLabel(e.meeting.startTime)}
-          dot={<RailDot entry={e} />}
-          last={last}
-        >
+        <TimelineRow key={e.meeting.id} time={clockLabel(e.meeting.startTime)}>
           <ClassBody entry={e} nowMin={nowMin} />
         </TimelineRow>,
       );
@@ -993,8 +884,6 @@ function DayTimeline({
         <TimelineRow
           key={e.exam.id}
           time={e.startMin === null ? "Time TBA" : clockLabel(e.exam.startTime)}
-          dot={<RailDot entry={e} />}
-          last={last}
         >
           <ExamBody entry={e} nowMin={nowMin} />
         </TimelineRow>,
@@ -1006,8 +895,6 @@ function DayTimeline({
           key={e.assessment.id}
           time={e.atMin === null ? "Any time" : clockOf(e.atMin)}
           timeClass={nowMin !== null ? "!text-bad" : undefined}
-          dot={<RailDot entry={e} />}
-          last={last}
         >
           <DueBody entry={e} overdue={overdue} today={nowMin !== null} />
         </TimelineRow>,
@@ -1017,8 +904,6 @@ function DayTimeline({
         <TimelineRow
           key={`free-${e.startMin}`}
           time={clockOf(nowMin !== null ? Math.max(e.startMin, nowMin) : e.startMin)}
-          dot={<RailDot entry={e} />}
-          last={last}
         >
           <FreeBody entry={e} nowMin={nowMin} best={best} />
         </TimelineRow>,
@@ -1027,19 +912,17 @@ function DayTimeline({
   });
   if (!nowShown && entries.length > 0) rows.push(nowRow("now-end"));
   return (
-    <section className="mb-7">
-      <h2 className="mb-3 flex items-baseline gap-2">
-        <span className="text-[0.9375rem] font-semibold folder:font-display folder:text-[1.15rem] folder:font-bold">
-          {label}
-        </span>
-        <span className="text-[0.75rem] text-fg-subtle">{note}</span>
+    <section className="mb-8">
+      <h2 className="mb-2.5 flex items-baseline gap-2">
+        <span className="text-[1rem] font-semibold">{label}</span>
+        <span className="text-[0.8125rem] font-normal tracking-normal text-fg-muted">{note}</span>
       </h2>
       {entries.length === 0 ? (
-        <p className="text-[0.8125rem] text-fg-muted">
+        <p className="text-[0.9375rem] text-fg-muted">
           {noTimetable ? "Nothing due." : "No classes, exams or deadlines."}
         </p>
       ) : (
-        <ol>{rows}</ol>
+        <ol className="card divided">{rows}</ol>
       )}
     </section>
   );
@@ -1133,56 +1016,57 @@ export default function TodayPage() {
   }
 
   return (
-    <div className="enter grid grid-cols-1 gap-x-10 @min-[58rem]/page:grid-cols-[minmax(0,1fr)_340px]">
-      <div className="min-w-0">
-        <Lead
-          lead={lead}
-          date={`${formatDay(local.date, { weekday: "long", month: "long", day: "numeric" })} · ${clockOf(local.minutesOfDay)}`}
-        />
-        <DayTimeline
-          label="Today"
-          note={dayNote(todayEntries, local.minutesOfDay)}
-          entries={todayEntries}
-          nowMin={local.minutesOfDay}
-          best={bestLabel}
-          noTimetable={noTimetable}
-        />
-        <DayTimeline
-          label={formatDay(tomorrow, { weekday: "long" })}
-          note={dayNote(tomorrowEntries, null)}
-          entries={tomorrowEntries}
-          nowMin={null}
-          best={bestLabel}
-          noTimetable={noTimetable}
-        />
-        {overdue.length > 0 && (
-          <Section title="Overdue" icon={<AlertTriangle size={13} />}>
-            <ul className="card divided overflow-hidden">
-              {overdue.map((item) => (
-                <DeadlineRow key={item.assessment.id} item={item} />
-              ))}
-            </ul>
-          </Section>
-        )}
-        {undated.length > 0 && (
-          <p className="text-[0.75rem] text-fg-subtle">
-            <span className="nums">{undated.length}</span> assessment
-            {undated.length === 1 ? " has" : "s have"} no due date yet. See each course.
-          </p>
-        )}
-        {snap.missedAssessments.length > 0 && (
-          <p className="mt-1 text-[0.75rem] text-fg-subtle">
-            <span className="nums">{snap.missedAssessments.length}</span> past missed assessment
-            {snap.missedAssessments.length === 1 ? "" : "s"}. See each course.
-          </p>
-        )}
+    <div className="enter">
+      <NextUp
+        lead={lead}
+        date={`${formatDay(local.date, { weekday: "long", month: "long", day: "numeric" })}, ${clockOf(local.minutesOfDay)}`}
+      />
+      <div className="grid grid-cols-1 gap-x-8 @min-[54rem]/page:grid-cols-2">
+        <div className="min-w-0">
+          <DayTimeline
+            label="Today"
+            note={dayNote(todayEntries, local.minutesOfDay)}
+            entries={todayEntries}
+            nowMin={local.minutesOfDay}
+            best={bestLabel}
+            noTimetable={noTimetable}
+          />
+          <DayTimeline
+            label={formatDay(tomorrow, { weekday: "long" })}
+            note={dayNote(tomorrowEntries, null)}
+            entries={tomorrowEntries}
+            nowMin={null}
+            best={bestLabel}
+            noTimetable={noTimetable}
+          />
+          {overdue.length > 0 && (
+            <Section title="Overdue" icon={<AlertTriangle size={13} />}>
+              <ul className="card divided overflow-hidden">
+                {overdue.map((item) => (
+                  <DeadlineRow key={item.assessment.id} item={item} />
+                ))}
+              </ul>
+            </Section>
+          )}
+          {undated.length > 0 && (
+            <p className="text-[0.75rem] text-fg-subtle">
+              <span className="nums">{undated.length}</span> assessment
+              {undated.length === 1 ? " has" : "s have"} no due date yet. See each course.
+            </p>
+          )}
+          {snap.missedAssessments.length > 0 && (
+            <p className="mt-1 text-[0.75rem] text-fg-subtle">
+              <span className="nums">{snap.missedAssessments.length}</span> past missed assessment
+              {snap.missedAssessments.length === 1 ? "" : "s"}. See each course.
+            </p>
+          )}
+        </div>
+        <aside className="min-w-0">
+          <ComingUp today={local.date} after={tomorrow} />
+          <NeedsYourOk />
+          <YourTasks />
+        </aside>
       </div>
-      <aside className="min-w-0 @min-[58rem]/page:border-l @min-[58rem]/page:border-line @min-[58rem]/page:pl-8">
-        <NeedsYourOk />
-        <ComingUpMargin after={tomorrow} />
-        <YourTasks />
-      </aside>
-      <AskLine />
     </div>
   );
 }
