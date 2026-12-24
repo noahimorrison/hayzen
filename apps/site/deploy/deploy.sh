@@ -22,5 +22,6 @@ tar -C "$SITE" -czf - dist -C "$HERE" compose.yml nginx.conf feedback \
       && mv site.new/compose.yml site.new/nginx.conf . \
       && rm -rf feedback.old && { [ -d feedback ] && mv feedback feedback.old || true; } && mv site.new/feedback feedback \
       && rm -rf site.old && { [ -d site ] && mv site site.old || true; } && mv site.new/dist site && rm -rf site.new \
-      && if docker compose up -d --build --force-recreate; then rm -rf site.old feedback.old; else rm -rf site feedback; [ -d site.old ] && mv site.old site; [ -d feedback.old ] && mv feedback.old feedback; exit 1; fi"
+      && if docker compose up -d --build --force-recreate; then rm -rf site.old feedback.old; else rm -rf site feedback; [ -d site.old ] && mv site.old site; [ -d feedback.old ] && mv feedback.old feedback; exit 1; fi \
+      && if id -u hayzen-deploy >/dev/null 2>&1; then chgrp -R hayzen-deploy site && chmod -R g+rwX site && find site -type d -exec chmod g+s {} +; fi"
 echo "Deployed to $HAYZEN_DEPLOY_HOST:$DIR"
