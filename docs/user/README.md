@@ -48,6 +48,11 @@ To connect later, or to sign in again:
 
    Your ACORN timetable, exams and official grades, and your Degree Explorer audit, do not sync yet. Projected letter grades use U of T's undergraduate scale (A from 85%).
 
+   At **Ontario Tech University**, sign in with your student number and network password. Hayzen syncs:
+   - **Canvas** (`learn.ontariotechu.ca`) — active courses, assignment deadlines, your submissions and released grades, and announcements. Sites in Canvas's "Default Term" (advising, student life) are left out
+
+   Your MyOntarioTech timetable, exams and official grades do not sync yet. Projected letter grades and GPA use Ontario Tech's undergraduate 4.3 scale (A+ from 90%, D from 50%; no C-, D+ or D-).
+
 **How Hayzen keeps your course list honest and clean:**
 
 - **Honest session checks:** Hayzen checks whether a live session cookie exists in its isolated browser partition without spawning hidden windows or exposing cookies. If your university SSO expires, Hayzen marks the connection as needing sign-in rather than faking a successful sync.

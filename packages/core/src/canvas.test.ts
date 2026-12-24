@@ -536,6 +536,86 @@ describe("Canvas API request boundary", () => {
     expect(Object.keys(uoft.gradePoints).sort()).toEqual(awarded);
   });
 
+  it("ships an Ontario Tech manifest for Canvas that preserves its course codes and leaves out non-class sites", () => {
+    const otu = getUniversity("ontariotechu");
+    expect(otu.id).toBe("ontariotechu");
+    if (otu.lms?.driver !== "canvas_lms") throw new Error("Ontario Tech runs Canvas");
+    expect(() => registerUniversity(otu)).not.toThrow();
+    expect(isSessionLmsHomeUrl("https://learn.ontariotechu.ca/courses", otu)).toBe(true);
+    expect(isSessionLmsHomeUrl("https://learn.ontariotechu.ca/login/saml", otu)).toBe(false);
+    const parsed = parseCanvasCourses(
+      [
+        {
+          id: 1,
+          course_code: "CSCI-1060U-001",
+          name: "Synthetic Programming I",
+          term: { name: "Fall 2026" },
+        },
+        {
+          id: 2,
+          course_code: "202609 - Synthetic Course - CSCI-2000U - 41234.202609.XLIST",
+          name: "Synthetic Course",
+          term: { name: "Fall 2026" },
+        },
+        {
+          id: 3,
+          course_code: "202609 - Crosslisted - CSCI-3000U/MATH-3000U - 41235.202609.XLIST",
+          name: "Synthetic Crosslisted",
+          term: { name: "Winter 2027" },
+        },
+        {
+          id: 4,
+          course_code: "CSCI 5010G",
+          name: "Synthetic Graduate",
+          term: { name: "Spring/Summer 2026" },
+        },
+        {
+          id: 5,
+          course_code: "CSCI-2998W-001",
+          name: "Synthetic Work Term",
+          term: { name: "Winter 2027" },
+        },
+        {
+          id: 6,
+          course_code: "csci1061u_202609",
+          name: "Synthetic Lowercase",
+          term: { name: "Fall 2026" },
+        },
+        {
+          id: 7,
+          course_code: "SYNTHETIC-ADVISING",
+          name: "Synthetic Advising Hub",
+          term: { name: "Default Term" },
+        },
+      ],
+      { ...otu.lms, universityId: "ontariotechu" },
+    );
+    expect(parsed.map((c) => c.course.code)).toEqual([
+      "CSCI 1060U",
+      "CSCI 2000U",
+      "CSCI 3000U",
+      "CSCI 5010G",
+      "CSCI 2998W",
+      "CSCI 1061U",
+    ]);
+    expect(listUniversitySummaries().find((u) => u.id === "ontariotechu")).toMatchObject({
+      name: "Ontario Tech University",
+      shortName: "Ontario Tech",
+      gpaMaximum: 4.3,
+      drivers: ["canvas_lms"],
+      capabilities: {
+        lms: true,
+        timetable: false,
+        exams: false,
+        officialGrades: false,
+        degreeAudit: false,
+        singleSso: false,
+      },
+    });
+    const awarded = [...otu.letterGrades.map(([letter]) => letter), "F"].sort();
+    expect(Object.keys(otu.gradePoints).sort()).toEqual(awarded);
+  });
+
   it("follows the opaque next Link while keeping the exact course and selection filters", () => {
     const path = canvasAssignmentsPath(id);
     const link = `${context.origin}${path}&page=token%2C1`;

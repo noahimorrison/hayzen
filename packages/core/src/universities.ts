@@ -24,6 +24,8 @@ export interface CanvasDriverConfig {
   readonly timeZone: string;
   /** Canvas terms that hold training and resource sites rather than classes. */
   readonly skipTerms?: ReadonlyArray<string>;
+  /** Four-digit course numbers end in a level letter that is part of the code (Ontario Tech: "CSCI 1060U"). */
+  readonly courseLevelLetter?: boolean;
 }
 
 export interface MoodleDriverConfig {
@@ -208,6 +210,20 @@ const UTORONTO_GRADE_POINTS: Readonly<Record<string, number>> = {
   "D+": 1.3,
   D: 1,
   "D-": 0.7,
+  F: 0,
+};
+
+/** Ontario Tech's undergraduate 4.3 scale: there is no C-, D+ or D-. */
+const ONTARIOTECHU_GRADE_POINTS: Readonly<Record<string, number>> = {
+  "A+": 4.3,
+  A: 4,
+  "A-": 3.7,
+  "B+": 3.3,
+  B: 3,
+  "B-": 2.7,
+  "C+": 2.3,
+  C: 2,
+  D: 1,
   F: 0,
 };
 
@@ -454,6 +470,43 @@ const BUILTIN_UNIVERSITIES: Record<string, UniversityProfile> = Object.assign(
         skipTerms: ["Default Term"],
       },
       // No `sis` or `audit`: there are no drivers for ACORN or Degree Explorer.
+    },
+    ontariotechu: {
+      id: "ontariotechu",
+      name: "Ontario Tech University",
+      shortName: "Ontario Tech",
+      domain: "ontariotechu.ca",
+      portalName: "MyOntarioTech",
+      portalUrl: "https://my.ontariotechu.ca/",
+      gpaMaximum: 4.3,
+      courseExample: "CSCI 1060U",
+      // Canvas signs in through Ontario Tech's ADFS IdP (sts.ontariotechu.ca).
+      ssoIdpHost: "sts.ontariotechu.ca",
+      letterGrades: [
+        ["A+", 90],
+        ["A", 85],
+        ["A-", 80],
+        ["B+", 77],
+        ["B", 73],
+        ["B-", 70],
+        ["C+", 67],
+        ["C", 60],
+        ["D", 50],
+      ],
+      gradePoints: ONTARIOTECHU_GRADE_POINTS,
+      // FAL (failed pass/fail course) and WF (failure for non-attendance) count as 0 in the GPA.
+      // FALC (failed co-op work term or internship) earns no credit and stays out of it.
+      failingGrades: ["F", "FAL", "FALC", "WF"],
+      zeroPointGrades: ["FAL", "WF"],
+      lms: {
+        driver: "canvas_lms",
+        origin: "https://learn.ontariotechu.ca",
+        timeZone: "America/Toronto",
+        // Advising and student-life/community sites, not classes.
+        skipTerms: ["Default Term"],
+        courseLevelLetter: true,
+      },
+      // No `sis` or `audit`: MyOntarioTech uses Banner 9 and a separate MyCampus IdP (sts.dc-uoit.ca).
     },
   },
 );

@@ -136,6 +136,18 @@ const WEAK_NON_COURSE_NAME_RE =
 const UTORONTO_CODE_RE =
   /(?:^|[^A-Za-z0-9])([A-Z]{3}(?:\d{3}|[A-D]\d{2})[HY][135])(?=[FSY]?(?:$|[^A-Za-z0-9]))/;
 
+const LEVEL_LETTER_CODE_RE =
+  /(?:^|[^A-Za-z0-9])([A-Z]{3,4})[\s_-]?(\d{4}[CEGTUW])(?=$|[^A-Za-z0-9])/i;
+
+/**
+ * Extract a code whose number ends in a level letter, like Ontario Tech's `"CSCI 1060U"`. Used only for
+ * schools whose manifest sets `courseLevelLetter`; elsewhere that letter is a section (`"COMP 3005C"`).
+ */
+export function extractLevelLetterCourseCode(text: string): string | null {
+  const m = text.match(LEVEL_LETTER_CODE_RE);
+  return m ? `${m[1]} ${m[2]}`.toUpperCase() : null;
+}
+
 /** Normalize a course code like `"COMP 3005"` or `"comp-3005"` to `"COMP3005"`. */
 export function normalizeCourseCode(code: string): string {
   return code.replace(/[^A-Za-z0-9]/g, "").toUpperCase();

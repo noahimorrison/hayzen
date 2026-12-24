@@ -6,6 +6,7 @@ import {
   classifyTermRelativeToDate,
   extractCompanionShellInfo,
   extractCourseCode,
+  extractLevelLetterCourseCode,
   extractRegisteredCourseCodes,
   isLikelyAcademicCourse,
   parseAcademicTerm,
@@ -62,6 +63,51 @@ describe("course code & academic term extraction", () => {
         "CSCB09H3 S 20261",
       ].map(extractCourseCode),
     ).toEqual(["CSC148H1", "CSC207H1", "ECO101H5", "CSC148H5", "ENV100Y5", "CSC108H1", "CSCB09H3"]);
+  });
+
+  it("still drops a section letter after a four-digit course number at every other school", () => {
+    expect(
+      [
+        "COMP 3005C",
+        "COMP-3005E Database Systems",
+        "SYSC_2310G_202630",
+        "ITI 1120T",
+        "COMP3005U",
+        "COMP3005C_202630",
+        "COMP 3005 - Using IEEE 2026C Standard",
+      ].map(extractCourseCode),
+    ).toEqual([
+      "COMP 3005",
+      "COMP 3005",
+      "SYSC 2310",
+      "ITI 1120",
+      "COMP 3005",
+      "COMP 3005",
+      "COMP 3005",
+    ]);
+  });
+
+  it("keeps the level letter in Ontario Tech codes", () => {
+    expect(
+      [
+        "CSCI 1060U-001 Programming Workshop I",
+        "202609 - Crosslisted - CSCI-2000U/MATH-2000U - 41235.202609.XLIST",
+        "CSCI1060U",
+        "PHY 1010U Physics I",
+        "CSCI 5010G Machine Learning",
+        "EDUC 1000C Continuing Studies",
+        "CSCI-1060",
+      ].map(extractLevelLetterCourseCode),
+    ).toEqual([
+      "CSCI 1060U",
+      "CSCI 2000U",
+      "CSCI 1060U",
+      "PHY 1010U",
+      "CSCI 5010G",
+      "EDUC 1000C",
+      null,
+    ]);
+    expect(parseAcademicTerm("Spring/Summer 2026")?.label).toBe("Summer 2026");
   });
 
   it("reads a U of T Fall-Winter session as running into the next year", () => {
