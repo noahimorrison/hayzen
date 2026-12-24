@@ -259,7 +259,7 @@ export function Timetable({
                       onClick={onOpenCourse && (() => onOpenCourse(a.courseId))}
                       title={`${course?.code ?? ""} ${a.title} · ${dueLabel(a.due, now, a.due?.tz)}${handedIn ? ` · ${handedIn}` : ""}`}
                       className={cx(
-                        "line-clamp-2 rounded-[5px] px-1.5 py-1 text-[0.75rem] leading-tight",
+                        "rounded-[5px] px-1.5 py-1 text-[0.75rem] leading-tight",
                         isDone(a)
                           ? "bg-surface-2 text-fg-subtle line-through"
                           : isPastWork(u.status)
@@ -269,7 +269,9 @@ export function Timetable({
                               : COURSE_COLOR[course.color].chip,
                       )}
                     >
-                      <span className="font-mono font-semibold">{course?.code}</span> {a.title}
+                      <span className="line-clamp-2">
+                        <span className="font-mono font-semibold">{course?.code}</span> {a.title}
+                      </span>
                     </DueChip>
                   );
                 })}
