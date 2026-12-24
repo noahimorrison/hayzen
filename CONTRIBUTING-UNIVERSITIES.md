@@ -85,7 +85,7 @@ school still needs its own verified manifest.
    pnpm check
    ```
 4. **Never commit personal student data** (student IDs, real grades, names, cookies, or tokens). If you add a custom parser (e.g. for your school's exam schedule page), write unit tests using anonymized fixture HTML in `packages/core/src/`.
-5. Open a Pull Request!
+5. Open a Pull Request! The school picker in the app and the list on hayzen.ca both read these manifests, so there is no second list to edit.
 
 ### Moodle coursework
 

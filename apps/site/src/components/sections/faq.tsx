@@ -47,8 +47,8 @@ const QA: readonly { q: string; a: ReactNode }[] = [
         <Link to="/universities" className="text-foreground underline underline-offset-4">
           Universities page
         </Link>{" "}
-        to request your school or open a manifest PR. Schools running Brightspace or Banner reuse
-        the built-in adapters.
+        to request your school or open a manifest PR. Schools running Brightspace, Canvas or Banner
+        reuse the built-in adapters.
       </>
     ),
   },
