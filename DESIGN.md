@@ -121,3 +121,15 @@ Calendar defaults to an agenda on a phone, with explicit access to week view. Gr
 - Course colors and state labels match across every view.
 - Calm mode removes decorative textures and rotations without changing functionality.
 - Contrast, keyboard use, touch targets, zoom, and reduced motion are checked in implementation.
+
+## 2026-12-24: quiet glass (branch `design/from-scratch`)
+
+A new stock look and layout, built from scratch on a branch with the same features. Until it is merged, the sections above describe the shipped app.
+
+A first pass drew courses as transit lines on coloured signs. Omar rejected it the same day as childish and a gimmick: the metaphor had to be decoded before it could be read. What replaced it:
+
+- **Answer first.** Today opens with what is next, where, and what follows. Courses is one table: what is due next, how much is graded, the grade.
+- **Glass only for navigation.** The top bar floats and pages scroll beneath it. Everything read at length sits on a solid surface. The bar turns solid with more contrast or reduced transparency.
+- **One accent.** Blue marks links, the primary action and now. Red and amber mean overdue and soon. A course has a small dot and a pale calendar block, always with its code.
+- **No sidebar on Plan pages.** Today, Calendar, Courses, Inbox and Record use the full width. Study and Ask keep a drawer for files and threads.
+- **Type** is Geist (OFL 1.1, bundled), in sentence case, with even figures for times and grades.
