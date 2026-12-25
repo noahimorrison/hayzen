@@ -22,13 +22,44 @@ export const PROVIDER_LABEL: Readonly<
   brightspace: { name: "Brightspace", what: "Courses, assessments, grades, announcements" },
   banner_sis: { name: "SIS Portal", what: "Timetable, exams, official grades, holds" },
   uachieve_audit: { name: "Degree Audit", what: "Program requirements and remaining courses" },
+  western_exams: { name: "Western Exam Schedule", what: "Personal exam dates, times, and rooms" },
 };
 
 export const PROVIDER_ORDER: readonly ConnectionProvider[] = [
   "brightspace",
   "banner_sis",
   "uachieve_audit",
+  "western_exams",
 ];
+
+/** Connection rows to show for a school. A saved SIS or audit row stays until its summary has loaded. */
+export function visibleProviders(
+  uni: UniversityProfile,
+  capabilities: { readonly timetable: boolean; readonly degreeAudit: boolean } | undefined,
+  connections: readonly Connection[] | undefined,
+): ConnectionProvider[] {
+  const shown: Readonly<Record<ConnectionProvider, boolean>> = {
+    brightspace: true,
+    banner_sis: capabilities?.timetable ?? Boolean(connectionOf(connections, "banner_sis")),
+    uachieve_audit:
+      capabilities?.degreeAudit ?? Boolean(connectionOf(connections, "uachieve_audit")),
+    western_exams: Boolean(uni.examPortalUrl),
+  };
+  return PROVIDER_ORDER.filter((p) => shown[p]);
+}
+
+export function emptyCoursesMessage(connections: readonly Connection[] | undefined): string {
+  const state = connectionOf(connections, "brightspace")?.state;
+  return state === "connected"
+    ? "No current-term courses to show."
+    : state === "syncing"
+      ? "Course sync is running."
+      : state === "needs_reauth"
+        ? "Sign in again to sync your courses."
+        : state === "error"
+          ? "Course sync failed. Open University settings for details."
+          : "Courses appear here after your first sync.";
+}
 
 /** Platform name for this school: the LMS slot is Canvas or Moodle at some of them. */
 export function platformName(provider: ConnectionProvider, uni: UniversityProfile): string {

@@ -1704,6 +1704,7 @@ export class SqliteEngine {
 
   applySisSync(payload: {
     universityId: UniversityId;
+    provider?: "western_exams";
     meetings: ReadonlyArray<ClassMeeting>;
     exams: ReadonlyArray<ExamEvent>;
     transcript: ReadonlyArray<TranscriptCourse>;
@@ -1795,7 +1796,7 @@ export class SqliteEngine {
         }
       }
 
-      if (exams.length > 0) {
+      if (exams.length > 0 || payload.provider === "western_exams") {
         const moves = this.readAllJson<ExamEvent>("exams").filter((e) => e.deferral);
         this.activeDb.exec("DELETE FROM exams;");
         const insExam = this.activeDb.prepare(
@@ -1854,6 +1855,9 @@ export class SqliteEngine {
         this.setMeta(this.activeDb, "term_label", sisTerm);
       }
 
+      if (payload.provider === "western_exams" && exams.length === 0) {
+        this.activeDb.prepare("DELETE FROM sources WHERE id = ?").run("src_western_exam_schedule");
+      }
       const insSrc = this.activeDb.prepare(
         "INSERT INTO sources (id, course_id, content_hash, json) VALUES (?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET content_hash = excluded.content_hash, json = excluded.json",
       );
@@ -1863,16 +1867,19 @@ export class SqliteEngine {
 
       this.setMeta(this.activeDb, "last_synced_at", payload.syncedAt);
       const conn: Connection = {
-        provider: "banner_sis",
+        provider: payload.provider ?? "banner_sis",
         universityId: payload.universityId,
         state: "connected",
         lastSuccessAt: payload.syncedAt,
         lastAttemptAt: payload.syncedAt,
-        courseCount: new Set(
-          (heldTerm ? this.readAllJson<ClassMeeting>("meetings") : meetings).map(
-            (m) => m.courseCode ?? m.courseId,
-          ),
-        ).size,
+        courseCount:
+          payload.provider === "western_exams"
+            ? new Set(exams.map((exam) => exam.courseCode)).size
+            : new Set(
+                (heldTerm ? this.readAllJson<ClassMeeting>("meetings") : meetings).map(
+                  (m) => m.courseCode ?? m.courseId,
+                ),
+              ).size,
       };
       this.activeDb
         .prepare(

@@ -24,6 +24,8 @@ export interface SemesterOrgUnit {
 export interface EnrollmentCandidate {
   readonly orgId: string;
   readonly code: string;
+  /** A catalog code verified by the school's enrollment parser. */
+  readonly catalogCode?: string;
   readonly name: string;
   readonly term: string;
   readonly canAccess: boolean;
@@ -126,7 +128,7 @@ const NON_SUBJECT_PREFIXES = new Set([
  * ("COMM 1001") is Communication; with a year ("COMM 2026") it is a community shell.
  */
 const NON_COURSE_CODE_PREFIX_RE =
-  /^(?:CLUB|ORG|SOC(?![*](?!20[23]\d)\d{4}(?!\d))|TRN|TRAIN|ORIENT|SANDBOX|SBX|DEV|TEST|DEMO|COMM(?![-_\s*](?!20[23]\d)\d{3,4}(?!\d))|COMMUNITY|HUB|ADVISING|LIB|LIBRARY|SUPPORT|MENTOR|COOP[-_]?INFO|STUDENT[-_]?LIFE|WELLNESS|CAREER|SAFETY|WHMIS|INTEGRITY|HELP[-_]?DESK)(?:[-_:\s*.]|$)/i;
+  /^(?:CLUB|ORG|SOC(?![-_\s*](?!20[23]\d)\d{4}(?!\d))|TRN|TRAIN|ORIENT|SANDBOX|SBX|DEV|TEST|DEMO|COMM(?![-_\s*](?!20[23]\d)\d{3,4}(?!\d))|COMMUNITY|HUB|ADVISING|LIB|LIBRARY|SUPPORT|MENTOR|COOP[-_]?INFO|STUDENT[-_]?LIFE|WELLNESS|CAREER|SAFETY|WHMIS|INTEGRITY|HELP[-_]?DESK)(?:[-_:\s*.]|$)/i;
 
 /** Strong non-course phrases that override even incidental code-like substrings. */
 const STRONG_NON_COURSE_NAME_RE =
@@ -266,6 +268,22 @@ export function detectCourseCode(
     const code =
       (fiveDigitCourseCodes ? extractFiveDigitCourseCode(text) : null) ?? extractCourseCode(text);
     if (code) return code;
+  }
+  return null;
+}
+
+const WESTERN_ACADEMIC_PREFIXES = new Set(["SOC", "INFO", "COOP"]);
+
+/** Western uses longer subject abbreviations and keeps the course's A/B/F/G/etc. suffix. */
+export function extractWesternCourseCode(text: string): string | null {
+  const source = /\s/.test(text) ? text : text.toUpperCase();
+  for (const match of source.matchAll(
+    /(?:^|[^A-Za-z0-9])([A-Z]{2,10})[\s_-]?(\d{4}[A-Z]?)(?=$|[^A-Za-z0-9])/g,
+  )) {
+    const [, subject, number] = match;
+    if (NON_SUBJECT_PREFIXES.has(subject!) && !WESTERN_ACADEMIC_PREFIXES.has(subject!)) continue;
+    if (/^20[23]\d$/.test(number!)) continue;
+    return `${subject} ${number}`;
   }
   return null;
 }
@@ -591,7 +609,8 @@ export function isLikelyAcademicCourse(
   if (rawCode && !isCommCourse && NON_COURSE_CODE_PREFIX_RE.test(rawCode.trim())) return false;
   if (STRONG_NON_COURSE_NAME_RE.test(rawName)) return false;
 
-  if (detectCourseCode([rawName, rawCode, e.code], fiveDigitCourseCodes)) return true;
+  if (e.catalogCode || detectCourseCode([rawName, rawCode, e.code], fiveDigitCourseCodes))
+    return true;
 
   // No standard academic course code detected: reject weak non-course shells (clubs, hubs, training)
   if (WEAK_NON_COURSE_NAME_RE.test(rawName)) return false;
@@ -685,7 +704,8 @@ function getEnrollmentNormalizedCode(
   e: EnrollmentCandidate,
   fiveDigitCourseCodes: boolean,
 ): string {
-  const extracted = detectCourseCode([e.rawName, e.rawCode, e.code], fiveDigitCourseCodes);
+  const extracted =
+    e.catalogCode ?? detectCourseCode([e.rawName, e.rawCode, e.code], fiveDigitCourseCodes);
   return normalizeCourseCode(extracted ?? e.code);
 }
 

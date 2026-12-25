@@ -79,13 +79,19 @@ export interface PeopleSoftCsDriverConfig {
   /** Content-servlet prefix that serves bare component HTML, e.g. "/psc/csprpr9www/EMPLOYEE/SA/c/". */
   readonly componentBase: string;
   /** Student Center: where sign-in lands, and the source of the Holds box. */
-  readonly studentCenter: string;
+  readonly studentCenter?: string;
   /** My Class Schedule (list view), e.g. "SA_LEARNER_SERVICES.SSR_SSENRL_LIST.GBL". */
   readonly classSchedule: string;
   /** My Exam Schedule; leave unset when the school does not publish exams there. */
   readonly examSchedule?: string;
   /** My Course History: every graded course in one page, used for the transcript and CGPA. */
-  readonly courseHistory: string;
+  readonly courseHistory?: string;
+  /** Posted grades, one page per academic session in its dropdown. */
+  readonly postedGrades?: string;
+  readonly academicProgram?: string;
+  readonly progressionReport?: string;
+  /** Standalone Holds component when the Student Center home page has no holds box. */
+  readonly holdsPage?: string;
   /**
    * URL that starts single sign-on when a bare component URL does not (TMU's PeopleSoft only
    * accepts a CAS service ticket handed to its launch script). Must be on `origin` or on the
@@ -127,9 +133,10 @@ export interface UniversityProfile {
   /**
    * The school gives final grades as numbers out of 100 and averages those numbers, with no letters. Set
    * `gpaMaximum: 100` and `letterGrades: []`, and keep `gradePoints` for the other grades that count in the average
-   * (WF as 32). A number below `passMark` counts but earns no credit.
+   * (WF as 32). A number below `passMark` counts but earns no credit. When set, `averageFloor`
+   * raises marks below that threshold for average calculations only.
    */
-  readonly percentGrades?: { readonly passMark: number };
+  readonly percentGrades?: { readonly passMark: number; readonly averageFloor?: number };
   /**
    * Semesters the school runs, for naming the next one (default: Winter, Summer and Fall). Listing both Winter and
    * Spring means Spring runs May to August.
@@ -137,6 +144,10 @@ export interface UniversityProfile {
   readonly semesters?: ReadonlyArray<"Winter" | "Spring" | "Summer" | "Fall">;
   /** Shared SSO identity provider hostname (when one sign-in unlocks LMS + SIS + Audit). */
   readonly ssoIdpHost?: string;
+  /** Student Center requires its own sign-in even after signing into the LMS. */
+  readonly separateSisSignIn?: boolean;
+  /** Western's personal exam schedule uses a separate One Experience session. */
+  readonly examPortalUrl?: string;
   readonly lms?: BrightspaceDriverConfig | CanvasDriverConfig | MoodleDriverConfig;
   readonly sis?: SisDriverConfig;
   readonly audit?: AuditDriverConfig;
@@ -627,6 +638,41 @@ const BUILTIN_UNIVERSITIES: Record<string, UniversityProfile> = Object.assign(
       },
       // WebAdvisor runs Ellucian Colleague Self-Service, which the current SIS drivers do not support.
     },
+    western: {
+      id: "western",
+      name: "Western University",
+      shortName: "Western",
+      domain: "uwo.ca",
+      brightspaceOrigin: "https://westernu.brightspace.com",
+      portalName: "Student Center",
+      portalUrl: "https://student.uwo.ca/",
+      gpaMaximum: 100,
+      courseExample: "CS 1026A",
+      ssoIdpHost: "login.microsoftonline.com",
+      // Undergraduate progression averages: https://www.registrar.uwo.ca/services/transcripts.html
+      letterGrades: [],
+      gradePoints: { F: 40 },
+      percentGrades: { passMark: 50, averageFloor: 40 },
+      lms: {
+        driver: "brightspace_d2l",
+        origin: "https://westernu.brightspace.com",
+        ssoButtonPattern: "Log in with your Western account",
+      },
+      separateSisSignIn: true,
+      examPortalUrl: "https://studentservices.uwo.ca/secure/oneexperience/Examschedule/index.cfm",
+      sis: {
+        driver: "peoplesoft_cs",
+        origin: "https://student.uwo.ca",
+        componentBase: "/psc/heprdweb/EMPLOYEE/SA/c/",
+        ssoEntryUrl:
+          "https://student.uwo.ca/psc/heprdweb/EMPLOYEE/SA/c/NUI_FRAMEWORK.PT_AGSTARTPAGE_NUI.GBL?CONTEXTIDPARAMS=TEMPLATE_ID%3aPTPPNAVCOL&scname=ADMN_MANAGE_MY_CLASSES&PTPPB_GROUPLET_ID=WSA_MANAGE_CLASSES&CRefName=ADMN_NAVCOLL_5",
+        classSchedule: "SSR_STUDENT_FL.SSR_COMPONENT_FL.GBL?Page=SSR_VW_CLASS_FL&NavColl=true",
+        postedGrades: "UWO_RECORDS_UP2.WSA_ES_GRADE_LIST.GBL",
+        academicProgram: "SA_LEARNER_SERVICES.SSS_MY_ACAD.GBL",
+        progressionReport: "UWO_RECORDS_UP.WSA_ES_GRADE_LIST.GBL",
+        holdsPage: "SCC_TASKS_FL.SCC_TASK_HOLDS_FL.GBL",
+      },
+    },
   },
 );
 
@@ -678,6 +724,11 @@ export function registerUniversity(profile: UniversityProfile): void {
   }
   if (profile.brightspaceOrigin) assertHttpsUrl(profile.brightspaceOrigin, "brightspaceOrigin");
   assertHttpsUrl(profile.portalUrl, "portalUrl");
+  if (
+    profile.examPortalUrl !== undefined &&
+    profile.examPortalUrl !== getUniversity("western").examPortalUrl
+  )
+    throw new Error("examPortalUrl must be Western's personal exam schedule URL.");
   if (profile.lms) assertHttpsUrl(profile.lms.origin, "lms.origin");
   if (profile.lms && profile.lms.driver !== "brightspace_d2l") {
     assertBareOrigin(profile.lms.origin, "lms.origin");
@@ -698,11 +749,27 @@ export function registerUniversity(profile: UniversityProfile): void {
     else {
       assertBareOrigin(profile.sis.origin, "sis.origin");
       assertComponentBase(profile.sis.componentBase, "sis.componentBase");
-      assertComponentName(profile.sis.studentCenter, "sis.studentCenter");
-      assertComponentName(profile.sis.classSchedule, "sis.classSchedule");
+      if (
+        profile.sis.studentCenter !== undefined ||
+        profile.sis.courseHistory ||
+        profile.sis.examSchedule
+      )
+        assertComponentName(profile.sis.studentCenter, "sis.studentCenter");
+      assertComponentName(profile.sis.classSchedule.split("?", 1)[0], "sis.classSchedule");
+      if (/[#\\\p{Cc}]|[?&]cmd=/iu.test(profile.sis.classSchedule))
+        throw new Error("sis.classSchedule must be a PeopleSoft component with an optional query.");
       if (profile.sis.examSchedule !== undefined)
         assertComponentName(profile.sis.examSchedule, "sis.examSchedule");
-      assertComponentName(profile.sis.courseHistory, "sis.courseHistory");
+      if (profile.sis.courseHistory !== undefined)
+        assertComponentName(profile.sis.courseHistory, "sis.courseHistory");
+      if (profile.sis.postedGrades !== undefined)
+        assertComponentName(profile.sis.postedGrades, "sis.postedGrades");
+      if (profile.sis.academicProgram !== undefined)
+        assertComponentName(profile.sis.academicProgram, "sis.academicProgram");
+      if (profile.sis.progressionReport !== undefined)
+        assertComponentName(profile.sis.progressionReport, "sis.progressionReport");
+      if (profile.sis.holdsPage !== undefined)
+        assertComponentName(profile.sis.holdsPage, "sis.holdsPage");
       if (profile.sis.ssoEntryUrl !== undefined) {
         assertHttpsUrl(profile.sis.ssoEntryUrl, "sis.ssoEntryUrl");
         const entry = new URL(profile.sis.ssoEntryUrl);
@@ -760,12 +827,16 @@ export function listUniversitySummaries(): UniversityManifestSummary[] {
         lms: Boolean(u.lms),
         timetable: Boolean(u.sis),
         exams: Boolean(
-          u.sis &&
-          (u.sis.driver === "ellucian_banner_ssb" ? u.sis.examListProc : u.sis.examSchedule),
+          u.examPortalUrl ||
+          (u.sis &&
+            (u.sis.driver === "ellucian_banner_ssb" ? u.sis.examListProc : u.sis.examSchedule)),
         ),
-        officialGrades: Boolean(u.sis),
+        officialGrades: Boolean(
+          u.sis &&
+          (u.sis.driver === "ellucian_banner_ssb" || u.sis.courseHistory || u.sis.postedGrades),
+        ),
         degreeAudit: Boolean(u.audit),
-        singleSso: Boolean(u.ssoIdpHost && u.lms && u.sis),
+        singleSso: Boolean(u.ssoIdpHost && u.lms && u.sis && !u.separateSisSignIn),
       },
     };
   });
@@ -848,7 +919,8 @@ export function sisEntryUrl(uni: UniversityProfile): string | null {
   if (!uni.sis) return null;
   return uni.sis.driver === "ellucian_banner_ssb"
     ? uni.sis.ssoEntryUrl
-    : (uni.sis.ssoEntryUrl ?? `${uni.sis.origin}${uni.sis.componentBase}${uni.sis.studentCenter}`);
+    : (uni.sis.ssoEntryUrl ??
+        `${uni.sis.origin}${uni.sis.componentBase}${uni.sis.studentCenter ?? uni.sis.classSchedule}`);
 }
 
 /** Page that opens the student's degree audit (uAchieve audit list or front page, or PeopleSoft My Academic Requirements). */

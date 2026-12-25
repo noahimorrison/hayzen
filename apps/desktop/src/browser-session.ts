@@ -15,6 +15,7 @@ import {
   isPlatformSignInCompleteUrl,
   isPortalOriginReady,
   isSsoLogoutUrl,
+  isWesternExamSchedulePage,
   portalDirectRetryUrl,
   KeyedLock,
   sisEntryUrl,
@@ -273,6 +274,7 @@ export function createElectronBrightspaceBridge(
       lmsOrigin(uni),
       uni.sis?.origin,
       uni.audit?.origin,
+      uni.examPortalUrl && new URL(uni.examPortalUrl).origin,
       uni.ssoIdpHost && "https://" + uni.ssoIdpHost,
     ]);
     const trusted = (raw: string) => {
@@ -1266,6 +1268,9 @@ export function createElectronBrightspaceBridge(
     } else if (platform === "uachieve_audit" && auditStart) {
       startUrl = auditStart;
       windowTitle = `Sign in to ${uni.shortName} Degree Audit — Hayzen`;
+    } else if (platform === "western_exams" && uni.examPortalUrl) {
+      startUrl = uni.examPortalUrl;
+      windowTitle = "Sign in to Western Exam Schedule — Hayzen";
     } else {
       targetPlatform = "brightspace";
     }
@@ -1368,6 +1373,62 @@ export function createElectronBrightspaceBridge(
         void win.loadURL(dataUrl).catch(() => undefined);
       };
 
+      const oneExperienceBase =
+        targetPlatform === "western_exams" && uni.examPortalUrl
+          ? new URL("../", uni.examPortalUrl).href
+          : undefined;
+      const readAuthenticatedMarker = (
+        pageUrl: string,
+        selector: string,
+        requiredElement?: string,
+      ): Promise<unknown> => {
+        // Electron never settles a script whose page navigates away, which would block every later
+        // check. Give up on the old page as soon as the window commits a new one.
+        let abandon!: () => void;
+        const abandoned = new Promise<string>((resolve) => {
+          abandon = () => resolve("");
+        });
+        const timer = setTimeout(abandon, 10_000);
+        win.webContents.once("did-navigate", abandon);
+        const marker = win.webContents.executeJavaScriptInIsolatedWorld(
+          1001,
+          [
+            {
+              code: `(async () => {
+            const url = new URL(${JSON.stringify(pageUrl)});
+            const initialUrl = location.href;
+            const hasChallenge = () => Boolean(document.querySelector(
+              'input[type="password"], input[name="SAMLRequest"], input[name="SAMLResponse"], #duo_iframe, iframe[src*="duosecurity"], form[action*="duosecurity"]'
+            ));
+            if (url.origin !== location.origin || hasChallenge()) return "";
+            const required = ${JSON.stringify(requiredElement ?? "")};
+            // The portal can answer a background request differently from the page it displays.
+            const shown = document.querySelector(${JSON.stringify(selector)});
+            if (shown && location.pathname.toLowerCase() === url.pathname.toLowerCase() &&
+              (!required || document.querySelector(required))) return shown.outerHTML;
+            const response = await fetch(url, {
+              mode: "same-origin", credentials: "same-origin", redirect: "error", cache: "no-store",
+              signal: AbortSignal.timeout(5000),
+            });
+            if (!response.ok) return "";
+            const lengthHeader = Number(response.headers.get("content-length") || "0");
+            if (lengthHeader > 2_000_000) return "";
+            const html = await response.text();
+            if (html.length > 2_000_000) return "";
+            const page = new DOMParser().parseFromString(html, "text/html");
+            if (location.href !== initialUrl || hasChallenge() || (required && !page.querySelector(required))) return "";
+            return page.querySelector(${JSON.stringify(selector)})?.outerHTML ?? "";
+          })()`,
+            },
+          ],
+          true,
+        ) as Promise<unknown>;
+        return Promise.race([marker, abandoned]).finally(() => {
+          clearTimeout(timer);
+          if (!win.isDestroyed()) win.webContents.removeListener("did-navigate", abandon);
+        });
+      };
+
       // `trigger` is "commit" for did-navigate (the new document exists but its body is not parsed
       // yet) and "loaded" for did-finish-load / did-stop-loading / in-page navigations.
       const checkLanded = async (navUrl: string, trigger: "commit" | "loaded" = "loaded") => {
@@ -1376,7 +1437,11 @@ export function createElectronBrightspaceBridge(
           pendingTrigger = trigger; // replay the latest event, keeping whether its page has loaded
           return;
         }
-        if (!isPlatformSignInCompleteUrl(navUrl, universityId, targetPlatform)) return;
+        if (
+          !(oneExperienceBase && navUrl.startsWith(oneExperienceBase)) &&
+          !isPlatformSignInCompleteUrl(navUrl, universityId, targetPlatform)
+        )
+          return;
         checkingLanded = true;
         try {
           if (targetPlatform === "brightspace") {
@@ -1386,6 +1451,41 @@ export function createElectronBrightspaceBridge(
               ? await verifyLmsSession(win, uni)
               : await verifyAuthenticatedInWindow(win, lmsOrigin(uni));
             if (authenticated) {
+              void finish();
+            }
+          } else if (targetPlatform === "western_exams" && uni.examPortalUrl) {
+            if (trigger === "commit") return;
+            // One Experience may land on its home page after sign-in. Verify the actual schedule
+            // from the same session even when its URL was not the final navigation target.
+            const heading = await readAuthenticatedMarker(uni.examPortalUrl, "h1.applicationTitle");
+            if (
+              typeof heading === "string" &&
+              isWesternExamSchedulePage(heading) &&
+              !win.isDestroyed() &&
+              win.webContents.getURL() === navUrl
+            )
+              void finish();
+          } else if (
+            targetPlatform === "banner_sis" &&
+            uni.separateSisSignIn &&
+            uni.sis?.driver === "peoplesoft_cs" &&
+            uni.sis.holdsPage
+          ) {
+            if (trigger === "commit") return;
+            // A Student Center component URL can serve an MFA handoff with HTTP 200. Verify an
+            // authenticated, same-origin Holds page before closing the interactive sign-in window.
+            const holdsUrl = `${uni.sis.origin}${uni.sis.componentBase}${uni.sis.holdsPage}`;
+            const heading = await readAuthenticatedMarker(
+              holdsUrl,
+              "#PANEL_TITLElbl",
+              "#win0divHOLDS1",
+            );
+            if (
+              typeof heading === "string" &&
+              />\s*Holds\s*<\//i.test(heading) &&
+              !win.isDestroyed() &&
+              win.webContents.getURL() === navUrl
+            ) {
               void finish();
             }
           } else if (targetPlatform === "banner_sis" || uni.audit?.driver === "peoplesoft_cs") {
@@ -1721,6 +1821,47 @@ export function createElectronBrightspaceBridge(
       clearTimeout(slot.idleTimer);
       slot.idleTimer = undefined;
       try {
+        const examPortalUrl = getUniversity(universityId).examPortalUrl;
+        if (
+          examPortalUrl &&
+          effectiveOpts.entryUrl === examPortalUrl &&
+          effectiveOpts.path === new URL(examPortalUrl).pathname &&
+          (effectiveOpts.method ?? "GET") === "GET" &&
+          isPlatformSignInCompleteUrl(landedUrl, universityId, "western_exams")
+        ) {
+          // One Experience can render a different document on navigation than on an in-page GET.
+          // Read only the schedule heading and tables from the authenticated document already loaded.
+          const rendered: unknown = await win.webContents
+            .executeJavaScriptInIsolatedWorld(
+              1001,
+              [
+                {
+                  code: `(() => {
+              const heading = document.querySelector("h1.applicationTitle");
+              const container = heading?.closest(".container-fluid");
+              const tables = container?.querySelectorAll("table");
+              if (!heading || !tables?.length) return "";
+              const html = heading.outerHTML + Array.from(tables, (table) => table.outerHTML).join("");
+              return html.length <= 1_000_000 ? html : "";
+            })()`,
+                },
+              ],
+              true,
+            )
+            .catch(() => "");
+          if (
+            typeof rendered === "string" &&
+            isWesternExamSchedulePage(rendered) &&
+            !signal?.aborted &&
+            !win.isDestroyed() &&
+            win.webContents.getURL() === landedUrl
+          ) {
+            return {
+              res: { status: 200, html: rendered, finalUrl: landedUrl, redirectedToSso: false },
+              win,
+            };
+          }
+        }
         const res = await executePortalFetch(win, effectiveOpts);
         return { res, win };
       } finally {

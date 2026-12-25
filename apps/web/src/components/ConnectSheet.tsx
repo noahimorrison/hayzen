@@ -4,7 +4,7 @@ import type {
   UniversityId,
   UniversityManifestSummary,
 } from "@hayzen/contracts";
-import { getUniversity, listUniversitySummaries } from "@hayzen/core";
+import { getUniversity, listUniversitySummaries, lmsName } from "@hayzen/core";
 import {
   AlertCircle,
   Check,
@@ -252,6 +252,7 @@ export function ConnectSheet() {
     brightspace: summary?.capabilities.lms ?? true,
     banner_sis: summary?.capabilities.timetable ?? false,
     uachieve_audit: summary?.capabilities.degreeAudit ?? false,
+    western_exams: Boolean(profile.examPortalUrl),
   };
 
   const connFor = (p: ConnectionProvider): Connection | undefined =>
@@ -296,7 +297,7 @@ export function ConnectSheet() {
       await refresh();
     }
     // Seamless 1-click flow: once sign-in succeeds, immediately sync all platforms automatically.
-    if (signedIn) {
+    if (signedIn && platform !== "western_exams") {
       await sync({ fresh: true });
     }
   };
@@ -372,11 +373,9 @@ export function ConnectSheet() {
         <DialogHeader>
           <DialogTitle>Connect your university</DialogTitle>
           <DialogDescription>
-            Sign in once through your university's official login page. Hayzen syncs your{" "}
-            {profile.sis
-              ? "courses, timetable, exams, and degree audit"
-              : "courses and degree audit"}{" "}
-            locally — your password never touches Hayzen.
+            {profile.separateSisSignIn
+              ? `Sign in to ${lmsName(profile)} for coursework and to ${profile.portalName} for your timetable. Hayzen stores the data locally.`
+              : "Sign in through your university's official login page. Hayzen stores your academic data locally."}
           </DialogDescription>
         </DialogHeader>
 
@@ -420,7 +419,7 @@ export function ConnectSheet() {
             role="status"
             aria-live="polite"
           >
-            {PROVIDER_ORDER.map((p) => (
+            {PROVIDER_ORDER.filter((p) => p !== "western_exams" || supported[p]).map((p) => (
               <PlatformRow
                 key={p}
                 provider={p}

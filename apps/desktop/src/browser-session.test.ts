@@ -1,3 +1,4 @@
+import { runInNewContext } from "node:vm";
 import { EventEmitter } from "node:events";
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
@@ -382,6 +383,32 @@ describe("portal fetch when the first attempt hits SSO", () => {
     expect(navigations()).toEqual([`${origin}/dashboard`, `${origin}${path}`]);
     await bridge.endSync?.();
   });
+
+  it("reads Western's rendered exam table on the current schedule URL", async () => {
+    const bridge = createElectronBrightspaceBridge(() => null);
+    const origin = "https://studentservices.uwo.ca";
+    const path = "/secure/oneexperience/Examschedule/index.cfm";
+    const html =
+      '<h1 class="applicationTitle">Your December Exam Schedule</h1><table><tbody></tbody></table>';
+    const rawFetch = vi.fn(() => ({ status: 500, redirectedToSso: false }));
+    servePortal((url) => ({ url }), rawFetch);
+    const serve = onLoadURLHook!;
+    onLoadURLHook = (win, url) => {
+      serve(win, url);
+      const execute = win.webContents.executeJavaScript;
+      win.webContents.executeJavaScript = vi.fn((script: string) =>
+        script.includes('querySelectorAll("table")') ? Promise.resolve(html) : execute(script),
+      );
+    };
+    const result = await bridge.fetchPortalPage!("western", {
+      entryUrl: `${origin}${path}`,
+      expectedOrigin: origin,
+      path,
+    });
+    expect(result).toMatchObject({ status: 200, html });
+    expect(rawFetch).not.toHaveBeenCalled();
+    await bridge.endSync?.();
+  });
 });
 
 describe("openSignInWindow load errors", () => {
@@ -418,6 +445,115 @@ describe("openSignInWindow load errors", () => {
     expect(html).toMatch(/personal VPN/);
 
     win.close();
+    await signIn;
+  });
+});
+
+describe("Western Student Center sign-in", () => {
+  it("keeps the window open until a same-origin request confirms Student Center access", async () => {
+    const bridge = createElectronBrightspaceBridge(() => null);
+    const signIn = bridge.openSignInWindow("western", "banner_sis");
+    const win = await vi.waitFor(() => {
+      expect(createdWindows[0]?.loadURL).toHaveBeenCalled();
+      return createdWindows[0]!;
+    });
+    const componentUrl = win.webContents.getURL();
+    const holdsHeading = '<span id="PANEL_TITLElbl">Holds</span>';
+    let finishProbe!: (heading: string) => void;
+    const pendingProof = new Promise<string>((resolve) => {
+      finishProbe = resolve;
+    });
+    win.webContents.executeJavaScript
+      .mockResolvedValueOnce("")
+      .mockReturnValueOnce(pendingProof)
+      .mockResolvedValueOnce(holdsHeading);
+
+    win.webContents.emit("did-finish-load");
+    await vi.waitFor(() => expect(win.webContents.executeJavaScript).toHaveBeenCalledTimes(1));
+    expect(win.webContents.executeJavaScript).toHaveBeenCalledWith(
+      expect.stringContaining("SCC_TASKS_FL.SCC_TASK_HOLDS_FL.GBL"),
+    );
+    expect(win.isDestroyed()).toBe(false);
+
+    win.webContents.emit("did-finish-load");
+    await vi.waitFor(() => expect(win.webContents.executeJavaScript).toHaveBeenCalledTimes(2));
+    win.webContents.url = "https://example.duosecurity.com/frame";
+    win.webContents.emit("did-finish-load");
+    finishProbe(holdsHeading);
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(win.isDestroyed()).toBe(false);
+
+    win.webContents.url = componentUrl;
+    win.webContents.emit("did-finish-load");
+    await vi.waitFor(() => expect(win.isDestroyed()).toBe(true));
+    await signIn;
+  });
+});
+
+describe("Western Exam Schedule sign-in", () => {
+  it("verifies the schedule after a One Experience landing page instead of waiting for an exact URL", async () => {
+    const bridge = createElectronBrightspaceBridge(() => null);
+    const signIn = bridge.openSignInWindow("western", "western_exams");
+    const win = await vi.waitFor(() => {
+      expect(createdWindows[0]?.loadURL).toHaveBeenCalled();
+      return createdWindows[0]!;
+    });
+    win.webContents.executeJavaScript
+      .mockResolvedValueOnce("")
+      .mockResolvedValueOnce(
+        '<h1 class="applicationTitle">Your <u>December</u> Exam Schedule</h1>',
+      );
+
+    win.webContents.url = "https://studentservices.uwo.ca/secure/oneexperience/login.cfm";
+    win.webContents.emit("did-finish-load");
+    await vi.waitFor(() => expect(win.webContents.executeJavaScript).toHaveBeenCalledTimes(1));
+    expect(win.isDestroyed()).toBe(false);
+
+    win.webContents.url = "https://studentservices.uwo.ca/secure/oneexperience/index.cfm";
+    win.webContents.emit("did-finish-load");
+    await vi.waitFor(() => expect(win.isDestroyed()).toBe(true));
+    expect(win.webContents.executeJavaScript).toHaveBeenLastCalledWith(
+      expect.stringContaining("/secure/oneexperience/Examschedule/index.cfm"),
+    );
+    await signIn;
+  });
+
+  it("closes on the displayed schedule after a login page navigated away mid-check", async () => {
+    const bridge = createElectronBrightspaceBridge(() => null);
+    const signIn = bridge.openSignInWindow("western", "western_exams");
+    const win = await vi.waitFor(() => {
+      expect(createdWindows[0]?.loadURL).toHaveBeenCalled();
+      return createdWindows[0]!;
+    });
+    const scheduleUrl = win.webContents.getURL();
+    const heading = '<h1 class="applicationTitle">Your December Exam Schedule</h1>';
+    const fetchPage = vi.fn();
+    win.webContents.executeJavaScript
+      // Electron leaves the script pending forever when its page navigates away.
+      .mockReturnValueOnce(new Promise(() => {}))
+      .mockImplementationOnce((script) =>
+        Promise.resolve(
+          runInNewContext(script, {
+            URL,
+            location: new URL(scheduleUrl),
+            document: {
+              querySelector: (selector: string) =>
+                selector === "h1.applicationTitle" ? { outerHTML: heading } : null,
+            },
+            fetch: fetchPage,
+          }),
+        ),
+      );
+
+    win.webContents.url = "https://studentservices.uwo.ca/secure/oneexperience/login.cfm";
+    win.webContents.emit("did-finish-load");
+    await vi.waitFor(() => expect(win.webContents.executeJavaScript).toHaveBeenCalledTimes(1));
+
+    win.webContents.url = scheduleUrl;
+    win.webContents.emit("did-navigate", {}, scheduleUrl);
+    win.webContents.emit("did-finish-load");
+    await vi.waitFor(() => expect(win.isDestroyed()).toBe(true));
+    expect(fetchPage).not.toHaveBeenCalled();
     await signIn;
   });
 });

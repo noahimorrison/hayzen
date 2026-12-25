@@ -70,6 +70,12 @@ To connect later, or to sign in again:
 
    Your WebAdvisor timetable, exams, official grades, and academic evaluation do not sync yet (WebAdvisor runs Ellucian Colleague Self-Service). Grades and averages use Guelph's 0–100 percentage scale with 50% as the pass mark.
 
+   At **Western University**, choose **Log in with your Western account** on [OWL Brightspace](https://westernu.brightspace.com/) for coursework and live grades. Use **Sign in** on the **Student Center** row to sync your timetable, holds, and posted grades from every academic session Student Center lists. Grade projections use the [undergraduate percentage rules](https://www.registrar.uwo.ca/services/transcripts.html).
+
+   Use **Sign in** on the **Western Exam Schedule** row to connect One Experience separately and sync scheduled exams with published start times and durations.
+
+   **Degree & Transcript** shows your declared program and the averages and review code from your selected Grade Report – Progression session when Student Center makes them available.
+
 **How Hayzen keeps your course list honest and clean:**
 
 - **Honest session checks:** Hayzen checks whether a live session cookie exists in its isolated browser partition without spawning hidden windows or exposing cookies. If your university SSO expires, Hayzen marks the connection as needing sign-in rather than faking a successful sync.

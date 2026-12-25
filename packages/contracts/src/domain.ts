@@ -483,6 +483,7 @@ export const TranscriptCourseSchema = z.object({
   section: z.string().max(24).optional(),
   title: z.string().min(1).max(240),
   finalGrade: z.string().min(1).max(24),
+  repeatCode: z.string().max(24).optional(),
   attemptedCredits: z.number().min(0),
   earnedCredits: z.number().min(0),
   gpaHours: z.number().min(0),
@@ -511,6 +512,15 @@ export const StudentProfileSchema = z.object({
   admitTerm: z.string().max(80).optional(),
   catalogTerm: z.string().max(80).optional(),
   academicStanding: z.string().max(120).optional(),
+  progression: z
+    .object({
+      termLabel: z.string().min(1).max(80),
+      effectiveDate: IsoDateSchema.optional(),
+      termAverage: z.number().min(0).max(100).optional(),
+      cumulativeAverage: z.number().min(0).max(100).optional(),
+      reviewCode: z.string().max(24).optional(),
+    })
+    .optional(),
   cumulativeGpa: z.number().min(0).max(100).optional(),
   gpaScale: z.number().positive().optional(),
   totalEarnedCredits: z.number().min(0).optional(),
@@ -699,7 +709,12 @@ export const ConnectionStateSchema = z.enum([
 ]);
 export type ConnectionState = z.infer<typeof ConnectionStateSchema>;
 
-export const ConnectionProviderSchema = z.enum(["brightspace", "banner_sis", "uachieve_audit"]);
+export const ConnectionProviderSchema = z.enum([
+  "brightspace",
+  "banner_sis",
+  "uachieve_audit",
+  "western_exams",
+]);
 export type ConnectionProvider = z.infer<typeof ConnectionProviderSchema>;
 
 export const ConnectionSchema = z.object({
