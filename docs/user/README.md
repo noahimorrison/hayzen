@@ -80,7 +80,7 @@ To connect later, or to sign in again:
    - **LEARN** (D2L Brightspace) — active courses, assignments, quizzes, live gradebook, announcements, and course content files
    - **Quest** — weekly class timetable (rooms, instructors, class numbers) and holds
 
-   Official grades, degree requirements and your Odyssey exam schedule do not sync yet. A midterm slot in Quest (TST) shows as a lecture, not as an exam. If a course has two LEARN sites, Hayzen may read only one of them. Grades show as percentages, without letters. Projected averages follow Waterloo's undergraduate rule that any grade below 32 counts as 32.
+   Official grades, degree requirements and your Odyssey exam schedule do not sync yet. A midterm slot in Quest (TST) shows as a lecture, not as an exam. If a course has two LEARN sites, Hayzen may read only one of them. Grades show as percentages, without letters. Projected averages follow Waterloo's undergraduate rules: any grade below 32 counts as 32, and PD, COOP and WKRPT courses do not count.
 
 **How Hayzen keeps your course list honest and clean:**
 

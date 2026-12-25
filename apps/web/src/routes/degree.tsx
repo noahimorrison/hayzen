@@ -7,6 +7,7 @@ import type {
 import {
   auditEntryUrl,
   computeCgpaSummary,
+  countsInAverage,
   evaluateCourseGrades,
   finalGradePoints,
   getUniversity,
@@ -444,7 +445,8 @@ function CgpaSimulator() {
   }, [semester.transcript, uni.gpaMaximum]);
 
   const initialRows = useMemo<PlannedRow[]>(() => {
-    return semester.courses.map((course) => {
+    const counted = semester.courses.filter((course) => countsInAverage(course.code, uni));
+    return counted.map((course) => {
       const items = semester.assessments.filter((a) => a.courseId === course.id);
       const current = evaluateCourseGrades(course, items).summary.currentPercent;
       return {
@@ -476,6 +478,11 @@ function CgpaSimulator() {
 
   const delta = result.delta;
   const unknownGrades = result.unmappedGrades.filter((g) => g.trim());
+  // Courses left out of the starting rows, and any typed in by hand.
+  const uncounted = new Set([
+    ...semester.courses.map((c) => c.code).filter((code) => !countsInAverage(code, uni)),
+    ...result.uncountedCourses,
+  ]);
   const hasTranscript = (semester.transcript ?? []).length > 0;
 
   return (
@@ -616,6 +623,11 @@ function CgpaSimulator() {
         {unknownGrades.length > 0 && (
           <p className="mt-2 text-[0.72rem] text-warn">
             Ignored unknown grades: {unknownGrades.join(", ")}
+          </p>
+        )}
+        {uncounted.size > 0 && (
+          <p className="mt-2 text-[0.72rem] text-fg-subtle">
+            Not counted in your average: {[...uncounted].join(", ")}
           </p>
         )}
         {!hasTranscript && (

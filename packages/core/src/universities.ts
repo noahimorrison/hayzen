@@ -137,6 +137,8 @@ export interface UniversityProfile {
    * raises marks below that threshold for average calculations only.
    */
   readonly percentGrades?: { readonly passMark: number; readonly averageFloor?: number };
+  /** Subjects that count in neither the average nor the credits, so projections leave them out (Waterloo: PD). */
+  readonly uncountedSubjects?: ReadonlyArray<string>;
   /**
    * Semesters the school runs, for naming the next one (default: Winter, Summer and Fall). Listing both Winter and
    * Spring means Spring runs May to August.
@@ -698,6 +700,10 @@ const BUILTIN_UNIVERSITIES: Record<string, UniversityProfile> = Object.assign(
       failingGrades: ["DNW", "FTC", "NMR", "WF"],
       // Most undergraduate courses pass at 50.
       percentGrades: { passMark: 50, averageFloor: 32 },
+      // Co-op work terms, PD courses and work-term reports count in neither the average nor the credits:
+      // PD FAQ: https://uwaterloo.ca/centre-for-work-integrated-learning/courses/frequently-asked-questions
+      // Engineering rule 14: https://uwaterloo.ca/academic-calendar/undergraduate-studies/catalog#/policy/HyLCpCs4a
+      uncountedSubjects: ["COOP", "PD", "PDARCH", "PDPHRM", "WKRPT"],
       semesters: ["Winter", "Spring", "Fall"],
       timetableOmitsOnlineCourses: true,
       lms: {

@@ -595,6 +595,25 @@ describe("university grade scales", () => {
     expect(average(["CR", 0.5], ["NCR", 0.5]).projectedGpa).toBeNull();
   });
 
+  it("leaves PD courses, work terms and their reports out of Waterloo's average, and only there", () => {
+    const planned = [
+      { courseCode: "CS 135", credits: 0.5, expectedGrade: "80" },
+      { courseCode: "pd 11", credits: 0.5, expectedGrade: "90" },
+      { courseCode: "COOP 2", credits: 0.5, expectedGrade: "90" },
+      { courseCode: "WKRPT 200", credits: 0.5, expectedGrade: "100" },
+    ];
+    expect(simulateCgpa([], planned, "waterloo")).toMatchObject({
+      projectedGpa: 80,
+      projectedTotalCredits: 0.5,
+      uncountedCourses: ["pd 11", "COOP 2", "WKRPT 200"],
+    });
+    expect(simulateCgpa([], planned, "western")).toMatchObject({
+      projectedGpa: 90,
+      projectedTotalCredits: 2,
+      uncountedCourses: [],
+    });
+  });
+
   it("projects a uOttawa CGPA from those values, and treats B- as not a uOttawa grade", () => {
     const sim = simulateCgpa(
       [],

@@ -64,6 +64,9 @@ instead. That parser currently reads Western's layout, so check yours before rel
 If online courses have no class time in the timetable, set `timetableOmitsOnlineCourses: true` (see the `waterloo`
 entry). Hayzen otherwise hides LMS courses that the timetable does not list, and skips a term with only such courses.
 
+If some subjects count in neither the average nor the credit total, such as credit/no credit co-op courses, list them
+in `uncountedSubjects` (see the `waterloo` entry). CGPA projections then leave their courses out.
+
 If course numbers at a Brightspace school have five digits ("INFO 16611"), set `lms.fiveDigitCourseCodes: true`
 (see the `sheridan` entry). Elsewhere Hayzen reads five digits as a term, section or class number.
 
