@@ -102,7 +102,6 @@ function innerHtmlAt(html: string, hit: IdHit): string {
 }
 
 interface PsPage {
-  readonly html: string;
   readonly ids: Map<string, IdHit>;
   /** Plain text of the element with this id ("" when absent). `<br>` becomes ", ". */
   text(id: string): string;
@@ -118,7 +117,6 @@ function psPage(html: string): PsPage {
     return hit ? innerHtmlAt(html, hit) : "";
   };
   return {
-    html,
     ids,
     inner,
     text: (id) =>
