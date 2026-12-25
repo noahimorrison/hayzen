@@ -17,6 +17,7 @@ import {
   isBrightspaceHomeUrl,
   isBrightspaceLoginUrl,
   isFailingGrade,
+  isSessionLmsHomeUrl,
   isSsoIdpUrl,
   KeyedLock,
   listUniversitySummaries,
@@ -395,6 +396,54 @@ describe("university grade scales", () => {
       projectedGpa: 5,
       gpaScale: 9,
       projectedTotalCredits: 3,
+    });
+  });
+
+  it("offers Concordia Moodle and Student Centre with separate sign-ins", () => {
+    const uni = getUniversity("concordia");
+    expect(() => registerUniversity(uni)).not.toThrow();
+    expect(listUniversitySummaries().find((u) => u.id === uni.id)).toMatchObject({
+      drivers: ["moodle_lms", "peoplesoft_cs"],
+      capabilities: {
+        lms: true,
+        timetable: true,
+        exams: true,
+        officialGrades: true,
+        degreeAudit: false,
+        singleSso: false,
+      },
+    });
+    expect(configuredProvidersForUniversity(uni.id)).toEqual(["brightspace", "banner_sis"]);
+    expect(uni.lms).toMatchObject({ driver: "moodle_lms", timeZone: "America/Toronto" });
+    expect(isSsoIdpUrl("https://login.microsoftonline.com/tenant/saml2", uni.id)).toBe(true);
+    expect(isSsoIdpUrl("https://fas.concordia.ca/adfs/ls/", uni.id)).toBe(true);
+    expect(lmsHomeUrl(uni)).toBe("https://moodle.concordia.ca/moodle/my/");
+    expect(isSessionLmsHomeUrl(lmsHomeUrl(uni), uni)).toBe(true);
+    expect(isSessionLmsHomeUrl("https://moodle.concordia.ca/my/", uni)).toBe(false);
+    const login = "https://moodle.concordia.ca/moodle/login/index.php";
+    expect(isSessionLmsHomeUrl(login, uni)).toBe(false);
+  });
+
+  it("uses Concordia's undergraduate points without inferring letters from percentages", () => {
+    const uni = getUniversity("concordia");
+    expect(universityLetterGrade(100, uni.id)).toBeNull();
+    expect(universityLetterGrade(49, uni.id, true)).toBeNull();
+    const grades = ["A+", "A", "A-", "B+", "B", "B-", "C+", "C", "C-", "D+", "D", "D-", "F"];
+    expect(grades.map((g) => uni.gradePoints[g])).toEqual([
+      4.3, 4, 3.7, 3.3, 3, 2.7, 2.3, 2, 1.7, 1.3, 1, 0.7, 0,
+    ]);
+    const failures = ["F", "FNS", "R", "NR"];
+    const excluded = ["NS", "NC", "NCS", "NCR"];
+    for (const grade of [...failures, ...excluded]) expect(isFailingGrade(grade, uni)).toBe(true);
+    const planned = ["A+", "D-", ...failures, ...excluded].map((expectedGrade) => ({
+      credits: 3,
+      expectedGrade,
+    }));
+    expect(simulateCgpa([], planned, uni.id)).toMatchObject({
+      gpaScale: 4.3,
+      projectedGpa: 0.83,
+      projectedTotalCredits: 6,
+      unmappedGrades: excluded,
     });
   });
 

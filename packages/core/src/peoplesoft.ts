@@ -282,6 +282,8 @@ export interface PeopleSoftTermOption {
 export function parsePeopleSoftTermOptions(html: string): PeopleSoftTermOption[] {
   const page = psPage(html);
   const out: PeopleSoftTermOption[] = [];
+  // Concordia's second term grid numbers its rows from zero again.
+  const hasSecondGrid = page.idsMatching(/^TERM_(?:CAR|VAL|DESCR)1\$\d+$/).length > 0;
   const inputRe = /<input\b([^>]*)>/gi;
   let m: RegExpExecArray | null;
   while ((m = inputRe.exec(html)) !== null) {
@@ -293,10 +295,11 @@ export function parsePeopleSoftTermOptions(html: string): PeopleSoftTermOption[]
     const valueM = /\bvalue\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(attrs);
     const value = valueM?.[1] ?? valueM?.[2] ?? "";
     if (!/^\d+$/.test(value)) continue;
+    const suffix = hasSecondGrid && radioName.startsWith("SSR_DUMMY_RECV2$") ? "1" : "";
     const label =
-      page.text(`TERM_CAR$${value}`) ||
-      page.text(`TERM_VAL$${value}`) ||
-      page.text(`TERM_DESCR$${value}`);
+      page.text(`TERM_CAR${suffix}$${value}`) ||
+      page.text(`TERM_VAL${suffix}$${value}`) ||
+      page.text(`TERM_DESCR${suffix}$${value}`);
     if (!label) continue;
     out.push({ radioName, value, label, term: parsePeopleSoftTerm(label) });
   }

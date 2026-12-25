@@ -36,6 +36,8 @@ export interface MoodleDriverConfig {
   /** Installation prefix such as "/moodle"; omit when Moodle is at the origin root. */
   readonly basePath?: string;
   readonly timeZone: string;
+  /** Use a leading course code and dated term in Moodle titles to match the SIS timetable. */
+  readonly courseDetailsInTitle?: boolean;
 }
 
 export interface BannerSsbDriverConfig {
@@ -121,6 +123,7 @@ export interface UniversityProfile {
   readonly portalUrl: string;
   readonly gpaMaximum: number;
   readonly courseExample: string;
+  /** Percentage cutoffs, highest first. Leave empty when the university has no common cutoffs. */
   readonly letterGrades: ReadonlyArray<readonly [string, number]>;
   /** Grade letter → numeric GPA points on this university's scale (used by deterministic CGPA engine). */
   readonly gradePoints: Readonly<Record<string, number>>;
@@ -229,6 +232,23 @@ const TMU_GRADE_POINTS: Readonly<Record<string, number>> = {
 /** U of T's undergraduate scale: A+ and A are both worth 4. */
 const UTORONTO_GRADE_POINTS: Readonly<Record<string, number>> = {
   "A+": 4,
+  A: 4,
+  "A-": 3.7,
+  "B+": 3.3,
+  B: 3,
+  "B-": 2.7,
+  "C+": 2.3,
+  C: 2,
+  "C-": 1.7,
+  "D+": 1.3,
+  D: 1,
+  "D-": 0.7,
+  F: 0,
+};
+
+/** Concordia Undergraduate Calendar §§ 16.1 and 16.3.3. */
+const CONCORDIA_GRADE_POINTS: Readonly<Record<string, number>> = {
+  "A+": 4.3,
   A: 4,
   "A-": 3.7,
   "B+": 3.3,
@@ -543,6 +563,41 @@ const BUILTIN_UNIVERSITIES: Record<string, UniversityProfile> = Object.assign(
         driver: "moodle_lms",
         origin: "https://eclass.yorku.ca",
         timeZone: "America/Toronto",
+      },
+    },
+    concordia: {
+      id: "concordia",
+      name: "Concordia University (Montreal)",
+      shortName: "Concordia",
+      domain: "concordia.ca",
+      portalName: "Student Centre",
+      portalUrl:
+        "https://campus.concordia.ca/psp/pscsprd/EMPLOYEE/SA/c/SA_LEARNER_SERVICES.SSS_STUDENT_CENTER.GBL",
+      ssoIdpHost: "login.microsoftonline.com",
+      separateSisSignIn: true,
+      courseExample: "COMP 248",
+      gpaMaximum: 4.3,
+      // The undergraduate calendar specifies points for letters but no university-wide percentage cutoffs.
+      letterGrades: [],
+      gradePoints: CONCORDIA_GRADE_POINTS,
+      failingGrades: ["F", "FNS", "R", "NR", "NS", "NC", "NCS", "NCR"],
+      zeroPointGrades: ["FNS", "R", "NR"],
+      lms: {
+        driver: "moodle_lms",
+        origin: "https://moodle.concordia.ca",
+        basePath: "/moodle",
+        timeZone: "America/Toronto",
+        courseDetailsInTitle: true,
+      },
+      sis: {
+        driver: "peoplesoft_cs",
+        origin: "https://campus.concordia.ca",
+        componentBase: "/psc/pscsprd/EMPLOYEE/SA/c/",
+        // Classic Student Centre has its own holds box, not Western's standalone Fluid page.
+        studentCenter: "SA_LEARNER_SERVICES.SSS_STUDENT_CENTER.GBL",
+        classSchedule: "SA_LEARNER_SERVICES.SSR_SSENRL_LIST.GBL",
+        examSchedule: "SA_LEARNER_SERVICES.SSR_SSENRL_EXAM_L.GBL",
+        courseHistory: "SA_LEARNER_SERVICES.SSS_MY_CRSEHIST.GBL",
       },
     },
     ontariotechu: {
@@ -902,14 +957,14 @@ export function springStartsInMay(uni: UniversityProfile): boolean {
   return Boolean(uni.semesters?.includes("Winter") && uni.semesters.includes("Spring"));
 }
 
-/** Letter for a percentage, or null at a school that has no letters. */
+/** Letter for a percentage, or null when the school has no common percentage cutoffs. */
 export function universityLetterGrade(
   percent: number | null,
   universityId: UniversityId = "carleton",
   finalRounding = false,
 ): string | null {
   const uni = getUniversity(universityId);
-  if (uni.percentGrades) return null;
+  if (uni.letterGrades.length === 0) return null;
   if (percent === null || !Number.isFinite(percent)) return "—";
   const value = finalRounding && ROUNDS_FINAL_PERCENT.has(uni.id) ? Math.round(percent) : percent;
   const match = uni.letterGrades.find(([, min]) => value >= min);
