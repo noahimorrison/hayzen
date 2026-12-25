@@ -2154,6 +2154,80 @@ describe("Guelph CourseLink (Brightspace) sync", () => {
   }, 30_000);
 });
 
+describe("Waterloo LEARN and Quest sync", () => {
+  it("reads both terms without the grades page and keeps an online course that has no class time", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-15T15:00:00.000Z") });
+    const store = createSqliteSemesterStore({ dataDir: makeTempDir() });
+    await store.updateSettings({ universityId: "waterloo" });
+    const portal = makeUoCampusPortal({ nextTerm: "Winter 2027" });
+    let winter = { code: "CS 136", time: "MWF 1:30PM - 2:20PM" };
+    const lms = makeWorkingBrightspaceJsonHandler();
+    const quest = "https://quest.pecs.uwaterloo.ca/psc/SS/ACADEMIC/SA/c/SA_LEARNER_SERVICES.";
+    const bridge: BrightspaceBridge = {
+      openSignInWindow: async () => undefined,
+      checkSession: async () => true,
+      clearSession: async () => undefined,
+      fetchJson: async (uni, path) => {
+        const res = await lms(uni, path);
+        if (!path.includes("/enrollments/myenrollments/")) return res;
+        const shell = (Id: number, Name: string, Code: string) => ({
+          OrgUnit: { Id, Name, Code },
+          Access: { IsActive: true, CanAccess: true },
+        });
+        const Items = [
+          shell(1, "CS 135 - Fall 2026", "CS135_lect_001_1269"),
+          shell(2, "PD 11 (081) - Fall 2026", "PD11_081_cel_1269"),
+          shell(3, "PD 12 (081) - Winter 2027", "PD12_081_cel_1271"),
+        ];
+        return { ...res, data: { PagingInfo: { HasMoreItems: false, Bookmark: "" }, Items } };
+      },
+      fetchPortalPage: async (uni, o) => {
+        expect(o.expectedOrigin).toBe("https://quest.pecs.uwaterloo.ca");
+        const page = await portal.fetchPortalPage(uni, { ...o, expectedOrigin: PS_ORIGIN });
+        const html = page.html
+          .replaceAll(`${PS_ORIGIN}${PS_BASE}`, quest)
+          .replaceAll("2026 Fall Term", "Fall 2026")
+          .replaceAll("SYNTH 1001", "CS 135")
+          .replace(/SYNTH 2002([\s\S]*)MoWe [^<]+/, `${winter.code}$1${winter.time}`)
+          .replace("MoWe 10:00AM", "TTh 10:00AM")
+          // This student picked day-first dates.
+          .replace("09/09/2026 - 12/09/2026", "09/09/2026 - 08/12/2026")
+          .replace("01/11/2099 - 04/14/2099", "04/01/2027 - 05/04/2027");
+        return { ...page, html };
+      },
+    };
+    try {
+      const brightspace = createBrightspaceService({ store, bridge });
+      const sync = () =>
+        syncUniversityAll({ store, bridge, brightspace, universityId: "waterloo" });
+      expect((await sync()).connections.map((c) => c.state)).toEqual(["connected", "connected"]);
+      // The second sync already has a saved timetable, which lists CS 135 but not PD 11.
+      expect((await sync()).coursesSynced).toBe(2);
+      const sem = await store.getSemester();
+      expect(sem.termLabel).toBe("Fall 2026");
+      expect(sem.courses.map((c) => c.code).sort()).toEqual(["CS 135", "PD 11"]);
+      expect(sem.meetings.map((m) => `${m.courseCode} ${m.day} ${m.startTime}`)).toEqual([
+        "CS 135 Tue 10:00",
+        "CS 135 Thu 10:00",
+      ]);
+      expect(sem.nextTerm).toMatchObject({ label: "Winter 2027", firstClassDate: "2027-01-04" });
+      expect(sem.transcript).toEqual([]);
+      const opened = portal.calls.map((c) => c.path).join(" ");
+      expect(opened).toContain("SSR_SSENRL_LIST");
+      expect(opened).not.toMatch(/SSS_MY_CRSEHIST|SSR_SSENRL_EXAM_L|SAA_SS_DPR_ADB/);
+
+      // In a co-op term, PD can be the only course.
+      winter = { code: "PD 12", time: "TBA" };
+      vi.setSystemTime(new Date("2027-02-15T15:00:00.000Z"));
+      expect((await sync()).connections.map((c) => c.state)).toEqual(["connected", "connected"]);
+      expect((await store.getSemester()).courses.map((c) => c.code)).toEqual(["PD 12"]);
+    } finally {
+      vi.useRealTimers();
+      await store.close();
+    }
+  }, 30_000);
+});
+
 describe("TMU MyServiceHub (PeopleSoft) sync", () => {
   it("enters every page through the CAS launch URL and credits a passed course", async () => {
     const store = createSqliteSemesterStore({ dataDir: makeTempDir() });

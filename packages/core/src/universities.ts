@@ -137,11 +137,19 @@ export interface UniversityProfile {
    * raises marks below that threshold for average calculations only.
    */
   readonly percentGrades?: { readonly passMark: number; readonly averageFloor?: number };
+  /** Subjects that count in neither the average nor the credits, so projections leave them out (Waterloo: PD). */
+  readonly uncountedSubjects?: ReadonlyArray<string>;
   /**
    * Semesters the school runs, for naming the next one (default: Winter, Summer and Fall). Listing both Winter and
    * Spring means Spring runs May to August.
    */
   readonly semesters?: ReadonlyArray<"Winter" | "Spring" | "Summer" | "Fall">;
+  /**
+   * The timetable leaves out online courses, which have no class time (Waterloo: PD 1). LMS courses missing from it
+   * are then kept instead of hidden, so a dropped course stays until the LMS removes it. A term with only online
+   * courses is read too, not skipped.
+   */
+  readonly timetableOmitsOnlineCourses?: boolean;
   /** Shared SSO identity provider hostname (when one sign-in unlocks LMS + SIS + Audit). */
   readonly ssoIdpHost?: string;
   /** Student Center requires its own sign-in even after signing into the LMS. */
@@ -673,6 +681,46 @@ const BUILTIN_UNIVERSITIES: Record<string, UniversityProfile> = Object.assign(
         holdsPage: "SCC_TASKS_FL.SCC_TASK_HOLDS_FL.GBL",
       },
     },
+    waterloo: {
+      id: "waterloo",
+      name: "University of Waterloo",
+      shortName: "Waterloo",
+      domain: "uwaterloo.ca",
+      brightspaceOrigin: "https://learn.uwaterloo.ca",
+      portalName: "Quest",
+      portalUrl: "https://uwaterloo.ca/the-centre/quest",
+      gpaMaximum: 100,
+      courseExample: "CS 135",
+      // LEARN signs in through Duo Single Sign-On, which asks for the password on Waterloo's ADFS.
+      ssoIdpHost: "adfs.uwaterloo.ca",
+      letterGrades: [],
+      // These, and any percentage below 32, count as 32 in an average:
+      // https://uwaterloo.ca/academic-calendar/undergraduate-studies/catalog#/policy/rkrb6r5V6
+      gradePoints: { DNW: 32, FTC: 32, NMR: 32, WF: 32 },
+      failingGrades: ["DNW", "FTC", "NMR", "WF"],
+      // Most undergraduate courses pass at 50.
+      percentGrades: { passMark: 50, averageFloor: 32 },
+      // Co-op work terms, PD courses and work-term reports count in neither the average nor the credits:
+      // PD FAQ: https://uwaterloo.ca/centre-for-work-integrated-learning/courses/frequently-asked-questions
+      // Engineering rule 14: https://uwaterloo.ca/academic-calendar/undergraduate-studies/catalog#/policy/HyLCpCs4a
+      uncountedSubjects: ["COOP", "PD", "PDARCH", "PDPHRM", "WKRPT"],
+      semesters: ["Winter", "Spring", "Fall"],
+      timetableOmitsOnlineCourses: true,
+      lms: {
+        driver: "brightspace_d2l",
+        origin: "https://learn.uwaterloo.ca",
+        // The site redirects straight to single sign-on, so there is no SSO button to click.
+      },
+      sis: {
+        driver: "peoplesoft_cs",
+        origin: "https://quest.pecs.uwaterloo.ca",
+        componentBase: "/psc/SS/ACADEMIC/SA/c/",
+        studentCenter: "SA_LEARNER_SERVICES.SSS_STUDENT_CENTER.GBL",
+        classSchedule: "SA_LEARNER_SERVICES.SSR_SSENRL_LIST.GBL",
+        // No `examSchedule`: exam times are in Odyssey. No `courseHistory`: students are not authorized to open it.
+      },
+      // No `audit` yet: its page name is still to be confirmed.
+    },
   },
 );
 
@@ -809,6 +857,27 @@ export function getUniversity(id: UniversityId = "carleton"): UniversityProfile 
   );
 }
 
+/** What Hayzen can sync at a school, from its manifest. */
+export function universityCapabilities(
+  uni: UniversityProfile,
+): UniversityManifestSummary["capabilities"] {
+  return {
+    lms: Boolean(uni.lms),
+    timetable: Boolean(uni.sis),
+    exams: Boolean(
+      uni.examPortalUrl ||
+      (uni.sis &&
+        (uni.sis.driver === "ellucian_banner_ssb" ? uni.sis.examListProc : uni.sis.examSchedule)),
+    ),
+    officialGrades: Boolean(
+      uni.sis &&
+      (uni.sis.driver === "ellucian_banner_ssb" || uni.sis.courseHistory || uni.sis.postedGrades),
+    ),
+    degreeAudit: Boolean(uni.audit),
+    singleSso: Boolean(uni.ssoIdpHost && uni.lms && uni.sis && !uni.separateSisSignIn),
+  };
+}
+
 export function listUniversitySummaries(): UniversityManifestSummary[] {
   return Object.values(BUILTIN_UNIVERSITIES).map((u) => {
     const drivers: PlatformDriverKind[] = [];
@@ -823,21 +892,7 @@ export function listUniversitySummaries(): UniversityManifestSummary[] {
       portalName: u.portalName,
       gpaMaximum: u.gpaMaximum,
       drivers,
-      capabilities: {
-        lms: Boolean(u.lms),
-        timetable: Boolean(u.sis),
-        exams: Boolean(
-          u.examPortalUrl ||
-          (u.sis &&
-            (u.sis.driver === "ellucian_banner_ssb" ? u.sis.examListProc : u.sis.examSchedule)),
-        ),
-        officialGrades: Boolean(
-          u.sis &&
-          (u.sis.driver === "ellucian_banner_ssb" || u.sis.courseHistory || u.sis.postedGrades),
-        ),
-        degreeAudit: Boolean(u.audit),
-        singleSso: Boolean(u.ssoIdpHost && u.lms && u.sis && !u.separateSisSignIn),
-      },
+      capabilities: universityCapabilities(u),
     };
   });
 }

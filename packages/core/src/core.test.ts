@@ -547,6 +547,73 @@ describe("university grade scales", () => {
     });
   });
 
+  it("offers Waterloo with LEARN and the Quest timetable, signing in on the university's ADFS host", () => {
+    const waterloo = getUniversity("waterloo");
+    expect(waterloo.id).toBe("waterloo");
+    expect(() => registerUniversity(waterloo)).not.toThrow();
+    expect(listUniversitySummaries().find((u) => u.id === "waterloo")).toMatchObject({
+      drivers: ["brightspace_d2l", "peoplesoft_cs"],
+      capabilities: {
+        lms: true,
+        timetable: true,
+        exams: false,
+        officialGrades: false,
+        degreeAudit: false,
+      },
+    });
+    expect(configuredProvidersForUniversity("waterloo")).toEqual(["brightspace", "banner_sis"]);
+    expect(lmsHomeUrl(waterloo)).toBe("https://learn.uwaterloo.ca/d2l/home");
+    expect(isBrightspaceHomeUrl(lmsHomeUrl(waterloo), "waterloo")).toBe(true);
+    expect(isBrightspaceHomeUrl("https://learn.uwaterloo.ca/d2l/login", "waterloo")).toBe(false);
+    expect(isSsoIdpUrl("https://adfs.uwaterloo.ca/", "waterloo")).toBe(true);
+  });
+
+  it("averages Waterloo's percentages by unit with a floor of 32", () => {
+    const average = (...grades: Array<readonly [expectedGrade: string, credits: number]>) =>
+      simulateCgpa(
+        [],
+        grades.map(([expectedGrade, credits]) => ({ expectedGrade, credits })),
+        "waterloo",
+      );
+    // Waterloo's Faculty of Science works this example through and gets 78.82.
+    expect(
+      average(["85", 0.5], ["78", 0.5], ["91", 0.5], ["74", 0.5], ["68", 0.5], ["75", 0.25]),
+    ).toMatchObject({ projectedGpa: 78.82, gpaScale: 100, projectedTotalCredits: 2.75 });
+    // 50 earns credit and 49 does not, but both count at face value.
+    expect(average(["50", 0.5], ["49", 0.5])).toMatchObject({
+      projectedGpa: 49.5,
+      projectedTotalCredits: 0.5,
+    });
+    expect(average(["100", 0.5]).projectedGpa).toBe(100);
+    for (const grade of ["31.5", "31%", "0", "DNW", "FTC", "NMR", "WF"]) {
+      expect(average([grade, 0.5]), grade).toMatchObject({
+        projectedGpa: 32,
+        projectedTotalCredits: 0,
+      });
+    }
+    // CR and NCR stay out of every average.
+    expect(average(["CR", 0.5], ["NCR", 0.5]).projectedGpa).toBeNull();
+  });
+
+  it("leaves PD courses, work terms and their reports out of Waterloo's average, and only there", () => {
+    const planned = [
+      { courseCode: "CS 135", credits: 0.5, expectedGrade: "80" },
+      { courseCode: "pd 11", credits: 0.5, expectedGrade: "90" },
+      { courseCode: "COOP 2", credits: 0.5, expectedGrade: "90" },
+      { courseCode: "WKRPT 200", credits: 0.5, expectedGrade: "100" },
+    ];
+    expect(simulateCgpa([], planned, "waterloo")).toMatchObject({
+      projectedGpa: 80,
+      projectedTotalCredits: 0.5,
+      uncountedCourses: ["pd 11", "COOP 2", "WKRPT 200"],
+    });
+    expect(simulateCgpa([], planned, "western")).toMatchObject({
+      projectedGpa: 90,
+      projectedTotalCredits: 2,
+      uncountedCourses: [],
+    });
+  });
+
   it("projects a uOttawa CGPA from those values, and treats B- as not a uOttawa grade", () => {
     const sim = simulateCgpa(
       [],

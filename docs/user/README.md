@@ -76,6 +76,12 @@ To connect later, or to sign in again:
 
    **Degree & Transcript** shows your declared program and the averages and review code from your selected Grade Report – Progression session when Student Center makes them available.
 
+   At the **University of Waterloo**, sign in with your WatIAM account and Duo. Hayzen syncs:
+   - **LEARN** (D2L Brightspace) — active courses, assignments, quizzes, live gradebook, announcements, and course content files
+   - **Quest** — weekly class timetable (rooms, instructors, class numbers) and holds
+
+   Official grades, degree requirements and your Odyssey exam schedule do not sync yet. A midterm slot in Quest (TST) shows as a lecture, not as an exam. If a course has two LEARN sites, Hayzen may read only one of them. Grades show as percentages, without letters. Projected averages follow Waterloo's undergraduate rules: any grade below 32 counts as 32, and PD, COOP and WKRPT courses do not count.
+
 **How Hayzen keeps your course list honest and clean:**
 
 - **Honest session checks:** Hayzen checks whether a live session cookie exists in its isolated browser partition without spawning hidden windows or exposing cookies. If your university SSO expires, Hayzen marks the connection as needing sign-in rather than faking a successful sync.
