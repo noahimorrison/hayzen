@@ -89,6 +89,8 @@ export interface PeopleSoftCsDriverConfig {
   readonly courseHistory?: string;
   /** Posted grades, one page per academic session in its dropdown. */
   readonly postedGrades?: string;
+  /** The standard View My Grades page: a term list, then one page per term. Read when the two above are unset. */
+  readonly termGrades?: string;
   readonly academicProgram?: string;
   readonly progressionReport?: string;
   /** Standalone Holds component when the Student Center home page has no holds box. */
@@ -791,6 +793,7 @@ const BUILTIN_UNIVERSITIES: Record<string, UniversityProfile> = Object.assign(
         componentBase: "/psc/SS/ACADEMIC/SA/c/",
         studentCenter: "SA_LEARNER_SERVICES.SSS_STUDENT_CENTER.GBL",
         classSchedule: "SA_LEARNER_SERVICES.SSR_SSENRL_LIST.GBL",
+        termGrades: "UW_SS_MENU.UW_SSR_SSENRL_GRDE.GBL",
         // No `examSchedule`: exam times are in Odyssey. No `courseHistory`: students are not authorized to open it.
       },
       // No `audit` yet: its page name is still to be confirmed.
@@ -886,6 +889,8 @@ export function registerUniversity(profile: UniversityProfile): void {
         assertComponentName(profile.sis.courseHistory, "sis.courseHistory");
       if (profile.sis.postedGrades !== undefined)
         assertComponentName(profile.sis.postedGrades, "sis.postedGrades");
+      if (profile.sis.termGrades !== undefined)
+        assertComponentName(profile.sis.termGrades, "sis.termGrades");
       if (profile.sis.academicProgram !== undefined)
         assertComponentName(profile.sis.academicProgram, "sis.academicProgram");
       if (profile.sis.progressionReport !== undefined)
@@ -945,7 +950,10 @@ export function universityCapabilities(
     ),
     officialGrades: Boolean(
       uni.sis &&
-      (uni.sis.driver === "ellucian_banner_ssb" || uni.sis.courseHistory || uni.sis.postedGrades),
+      (uni.sis.driver === "ellucian_banner_ssb" ||
+        uni.sis.courseHistory ||
+        uni.sis.postedGrades ||
+        uni.sis.termGrades),
     ),
     degreeAudit: Boolean(uni.audit),
     singleSso: Boolean(uni.ssoIdpHost && uni.lms && uni.sis && !uni.separateSisSignIn),

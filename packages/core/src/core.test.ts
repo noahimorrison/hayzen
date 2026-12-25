@@ -566,7 +566,7 @@ describe("university grade scales", () => {
     });
   });
 
-  it("offers Waterloo with LEARN and the Quest timetable, signing in on the university's ADFS host", () => {
+  it("offers Waterloo with LEARN and Quest, signing in on the university's ADFS host", () => {
     const waterloo = getUniversity("waterloo");
     expect(waterloo.id).toBe("waterloo");
     expect(() => registerUniversity(waterloo)).not.toThrow();
@@ -576,7 +576,7 @@ describe("university grade scales", () => {
         lms: true,
         timetable: true,
         exams: false,
-        officialGrades: false,
+        officialGrades: true,
         degreeAudit: false,
       },
     });
