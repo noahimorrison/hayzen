@@ -4,7 +4,7 @@ Hayzen is designed so any student from any university can add first-class suppor
 
 | Layer                                                                  | Supported Reusable Drivers                                  | Examples                                                                                                                                                            |
 | ---------------------------------------------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **LMS** (courses, live grades, assignments, quizzes, syllabi)          | `brightspace_d2l`, `canvas_lms` _(Moodle drivers welcome!)_ | Brightspace: Carleton, uOttawa, Waterloo, McGill, TMU, Queen's. Canvas: UIUC, U of T, Ontario Tech                                                                  |
+| **LMS** (courses, live grades, assignments, quizzes, syllabi)          | `brightspace_d2l`, `canvas_lms` _(Moodle drivers welcome!)_ | Brightspace: Carleton, uOttawa, Waterloo, McGill, TMU, Queen's, Sheridan. Canvas: UIUC, U of T, Ontario Tech                                                        |
 | **SIS** (weekly timetable, rooms, official grades, CGPA, holds, exams) | `ellucian_banner_ssb`, `peoplesoft_cs`                      | Banner: Carleton Central, McGill Minerva, Dalhousie, MUN. PeopleSoft Campus Solutions: uOttawa uoCampus, TMU MyServiceHub, and many schools with a "Student Center" |
 | **Degree Audit** (remaining graduation requirements, major CGPA)       | `uachieve_audit`, `peoplesoft_cs`                           | uAchieve: Carleton myAudit, UIUC. PeopleSoft "My Academic Requirements": uOttawa                                                                                    |
 
@@ -55,6 +55,9 @@ that earn credit without counting in it. If opening the Student Center directly 
 set `sis.ssoEntryUrl` to the link your portal opens (see the `tmu` entry). If the semester after Fall is
 called Spring rather than Winter, set `semesters: ["Spring", "Summer", "Fall"]`. If your school runs both
 Winter and Spring, set `semesters: ["Winter", "Spring", "Fall"]`: Hayzen then treats Spring as May to August.
+
+If course numbers at a Brightspace school have five digits ("INFO 16611"), set `lms.fiveDigitCourseCodes: true`
+(see the `sheridan` entry). Elsewhere Hayzen reads five digits as a term, section or class number.
 
 If final grades are numbers out of 100 and the average is the average of those numbers, turn on percentage grades:
 
