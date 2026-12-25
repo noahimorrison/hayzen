@@ -613,6 +613,15 @@ describe("university grade scales", () => {
     expect(average(["CR", 0.5], ["NCR", 0.5]).projectedGpa).toBeNull();
   });
 
+  it("counts the letters of Laurier courses at Waterloo's percentages", () => {
+    const waterloo = getUniversity("waterloo");
+    const letters = "A+ A A- B+ B B- C+ C C- D+ D D- F+ F F-".split(" ");
+    expect(letters.map((letter) => waterloo.gradePoints[letter])).toEqual([
+      95, 89, 83, 78, 75, 72, 68, 65, 62, 58, 55, 52, 46, 38, 32,
+    ]);
+    expect(letters.filter((letter) => isFailingGrade(letter, waterloo))).toEqual(["F+", "F", "F-"]);
+  });
+
   it("leaves PD courses, work terms and their reports out of Waterloo's average, and only there", () => {
     const planned = [
       { courseCode: "CS 135", credits: 0.5, expectedGrade: "80" },
