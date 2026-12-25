@@ -55,7 +55,13 @@ import type {
   TranscriptCourse,
   UniversityId,
 } from "@hayzen/contracts";
-import { getLocalParts, getUniversity, relinkGradePlan, type GradePlanLink } from "@hayzen/core";
+import {
+  getLocalParts,
+  getUniversity,
+  isUntitledCourseName,
+  relinkGradePlan,
+  type GradePlanLink,
+} from "@hayzen/core";
 import { createDemoSemester } from "@hayzen/core/demo";
 import { mergeSyncedAssessment } from "@hayzen/core/lms-activity";
 import { isCanvasCategory } from "@hayzen/core/canvas";
@@ -1706,6 +1712,7 @@ export class SqliteEngine {
     universityId: UniversityId;
     provider?: "western_exams";
     meetings: ReadonlyArray<ClassMeeting>;
+    courseTitles?: ReadonlyArray<Pick<Course, "id" | "name">> | undefined;
     exams: ReadonlyArray<ExamEvent>;
     transcript: ReadonlyArray<TranscriptCourse>;
     holds: ReadonlyArray<StudentHold>;
@@ -1792,6 +1799,17 @@ export class SqliteEngine {
             instrByCode.get(normCode(course.code))?.instructor;
           if (matched && !course.instructor?.trim()) {
             updCourse.run(JSON.stringify({ ...course, instructor: matched }), course.id);
+          }
+        }
+      }
+
+      if (!heldTerm && payload.courseTitles) {
+        const titles = new Map(payload.courseTitles.map((c) => [c.id, c.name]));
+        const updName = this.activeDb.prepare("UPDATE courses SET json = ? WHERE id = ?");
+        for (const course of this.readAllJson<Course>("courses")) {
+          const name = titles.get(course.id);
+          if (name && isUntitledCourseName(course.name, course.code)) {
+            updName.run(JSON.stringify({ ...course, name }), course.id);
           }
         }
       }
