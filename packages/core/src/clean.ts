@@ -78,7 +78,10 @@ export function cleanCourseTitle(raw: string, code = ""): string {
 /** A course name that is only a code, section and term, as Waterloo's LEARN writes them: "CS 135 (001) - Fall 2026". */
 export function isUntitledCourseName(name: string, code: string): boolean {
   const compact = (s: string) => s.replace(/\s+/g, "").toUpperCase();
-  const rest = compact(name).replace(compact(code), "");
+  const cName = compact(name);
+  const cCode = compact(code);
+  if (!cCode || !cName.startsWith(cCode)) return false;
+  const rest = cName.slice(cCode.length);
   // The term is required: a bare "CS 135" can be a name the student typed.
   return /^(?:\(\d{3}\)|ONLINE)?[-–](?:FALL|WINTER|SPRING|SUMMER)\d{4}$/.test(rest);
 }

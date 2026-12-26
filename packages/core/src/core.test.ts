@@ -164,10 +164,15 @@ describe("Brightspace title cleaning", () => {
       "CS 135 L1 - Fall 2026",
       "CS 135 - Fall 2026 (Lab L1)",
       "CS 1350 - Fall 2026",
+      "Online - Fall 2026",
+      "(001) - Fall 2026",
+      "- Fall 2026",
+      "Online CS 135 - Fall 2026",
       "FP",
     ]) {
       expect(isUntitledCourseName(name, "CS 135")).toBe(false);
     }
+    expect(isUntitledCourseName("- Fall 2026", "")).toBe(false);
   });
 
   it("cleans long hostile course names in linear time", () => {
