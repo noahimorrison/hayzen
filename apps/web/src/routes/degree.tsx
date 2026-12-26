@@ -251,12 +251,12 @@ function ProfileCard() {
 }
 
 // ── Transcript ───────────────────────────────────────────────────────────────
-function gradeTone(grade: string): string {
+export function gradeTone(grade: string): string {
   const g = grade.trim().toUpperCase();
-  if (g.startsWith("A")) return "text-ok";
-  if (g.startsWith("B")) return "text-fg";
-  if (g.startsWith("C")) return "text-warn";
-  if (g.startsWith("D") || g === "F" || g === "E") return "text-bad";
+  if (/^A[+-]?$/.test(g)) return "text-ok";
+  if (/^B[+-]?$/.test(g)) return "text-fg";
+  if (/^C[+-]?$/.test(g)) return "text-warn";
+  if (/^(?:D[+-]?|F[+-]?|E)$/.test(g)) return "text-bad";
   return "text-fg-muted";
 }
 

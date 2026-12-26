@@ -971,7 +971,8 @@ export function parsePeopleSoftTermGrades(
     const grade = page.text(id).toUpperCase();
     if (!grade) return [];
     const units = parseUnits(page.text(`STDNT_ENRL_SSV1_UNT_TAKEN$${row}`));
-    const credits = units > 0 && countsInAverage(courseCode, rules) ? units : 0;
+    const credits =
+      Number.isFinite(units) && units > 0 && countsInAverage(courseCode, rules) ? units : 0;
     return [
       {
         termCode: term.code,

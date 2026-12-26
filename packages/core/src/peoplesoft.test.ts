@@ -228,6 +228,12 @@ it("reads a term from View My Grades and scores it by Waterloo's rules", () => {
   // A work-term report has a percentage, but no average even when it is the only grade.
   const report = grades.filter((g) => g.courseCode === "WKRPT 200");
   expect(computeCgpaSummary(report, "waterloo").cumulativeGpa).toBeNull();
+  // Non-finite units never leak Infinity into credits or quality points.
+  const inf = parsePeopleSoftTermGrades(
+    heading + `<table>${row("SYN 108", "85", 0, "Infinity")}</table>`,
+    rules,
+  )!;
+  expect(inf.grades[0]).toMatchObject({ attemptedCredits: 0, earnedCredits: 0, qualityPoints: 0 });
 });
 
 it("distinguishes Western's empty Holds grid from active and incomplete lists", () => {

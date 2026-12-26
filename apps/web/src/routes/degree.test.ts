@@ -4,6 +4,7 @@ import {
   earnedCredits,
   emptyAuditMessage,
   emptyDegreeMessage,
+  gradeTone,
   plannedGrade,
   recordDate,
 } from "./degree";
@@ -66,5 +67,19 @@ describe("recordDate", () => {
   it("writes ISO dates like the rest of the app and leaves a school's own wording alone", () => {
     expect(recordDate("2026-12-23")).toBe("Dec 23, 2026");
     expect(recordDate("Sep 08, 2026")).toBe("Sep 08, 2026");
+  });
+});
+
+describe("gradeTone", () => {
+  it("colours letter grades including F+/F- and keeps non-letter codes neutral", () => {
+    expect(gradeTone("A+")).toBe("text-ok");
+    expect(gradeTone("B-")).toBe("text-fg");
+    expect(gradeTone("C+")).toBe("text-warn");
+    expect(gradeTone("F+")).toBe("text-bad");
+    expect(gradeTone("F-")).toBe("text-bad");
+    expect(gradeTone("E")).toBe("text-bad");
+    expect(gradeTone("AEG")).toBe("text-fg-muted");
+    expect(gradeTone("CR")).toBe("text-fg-muted");
+    expect(gradeTone("85")).toBe("text-fg-muted");
   });
 });

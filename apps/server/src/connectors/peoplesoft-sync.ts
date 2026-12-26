@@ -302,7 +302,8 @@ async function readTermGrades(
       // Each postback needs the state number of a fresh term list.
       if (tried > 0) list = await portal(component);
       tried++;
-      const res = (await postTerm(portal, component, list.html, option)) ?? list;
+      const posted = await postTerm(portal, component, list.html, option);
+      const res = posted ?? list;
       const shown = parsePeopleSoftTermGrades(res.html, rules);
       // Never file one term's grades under another.
       if (shown && shown.term.code === option.term?.code) grades.push(...shown.grades);
@@ -310,8 +311,8 @@ async function readTermGrades(
         why = shown ? "the page showed another term" : gradesProblem(res);
         unread.push(`${option.label} (${why})`);
       }
-      // Without an answer, trying every other term would only delay the timetable.
-      if (res.status === 0) break;
+      // Without an answer or a usable form, trying every other term would only delay the timetable.
+      if (!posted || res.status === 0) break;
     }
     unread.push(...started.slice(tried).map((o) => o.label));
     if (why) {
@@ -431,7 +432,7 @@ export async function syncPeopleSoftSis(
       };
     };
     const schedule = await openSchedule({ maxTerms: 2 });
-    if (!schedule && timetableOnly && !sis.postedGrades && !sis.holdsPage) {
+    if (!schedule && timetableOnly && !sis.postedGrades && !sis.termGrades && !sis.holdsPage) {
       throw new HayzenRpcError(
         "Unavailable",
         `Could not read class details from ${uni.portalName}.`,
@@ -614,7 +615,7 @@ export async function syncPeopleSoftSis(
 
     // These profile pages supplement the SIS import. An unavailable page must not erase saved fields,
     // but an expired session must still report needs_reauth rather than a false connected state.
-    if (sis.academicProgram) {
+    if (!signedOut && sis.academicProgram) {
       const page = await portal(sis.academicProgram).catch((err) => {
         if (err instanceof SessionLost) throw err;
         return undefined;
@@ -634,7 +635,7 @@ export async function syncPeopleSoftSis(
         });
       }
     }
-    if (sis.progressionReport) {
+    if (!signedOut && sis.progressionReport) {
       const page = await portal(sis.progressionReport).catch((err) => {
         if (err instanceof SessionLost) throw err;
         return undefined;
