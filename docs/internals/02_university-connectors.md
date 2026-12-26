@@ -105,7 +105,7 @@ Verified live against uOttawa uoCampus (`www.uocampus.uottawa.ca/psc/csprpr9www/
   - **Midterm slots** (`TST`) are one-day rows and are read as lectures.
   - **Grades** come from `termGrades` (`UW_SS_MENU.UW_SSR_SSENRL_GRDE.GBL`), because My Course History answers "not authorized". The grades page opens on a term list, newest first, that includes a term before it starts. Its Continue button is `UW_DRVD_SSS_SCT_SSR_PB_GO`. A course code is `CLS_LINK$n` as a link and `CLS_LINK$span$n` as plain text, so the parser reads the box around it. If the page fails or the session ends there, what was read is saved first, then the SIS row shows the problem.
   - **No exams.** Exam times are in Odyssey, so `examSchedule` is unset.
-- **Waterloo LEARN:** course names write terms as "Fall 2026", as Quest does, and org codes end in a term number: `PD1_081_online_1269` is PD 1 in Fall 2026. A course can have two sites in one term (`ECE380_secta_1265`, `ECE380_sectb_1265`), and only one is read unless the other is named Lab or Tutorial.
+- **Waterloo LEARN:** course names hold no title, only a code, sometimes a section or "Online", and a term ("CS 135 (001) - Fall 2026"), so the Quest sync fills titles in from the timetable. Terms are written as in Quest, and org codes end in a term number: `PD1_081_online_1269` is PD 1 in Fall 2026. A course can have two sites in one term (`ECE380_secta_1265`, `ECE380_sectb_1265`), and only one is read unless the other is named Lab or Tutorial.
 
 ### Sign-in window checks
 
